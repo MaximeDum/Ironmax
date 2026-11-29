@@ -748,14 +748,20 @@ function vCorps(){
   <div class="card"><div class="bodywrap">${bodySVG("front")}${bodySVG("back")}</div><div class="chips">${chips}</div>
   ${(UI.sel.length&&!pain)||(S.pain.length&&pain)?`<div style="margin-top:12px"><button class="btn" data-act="clearzones">Tout désélectionner</button></div>`:""}</div>${res}`;
 }
+/* mobilité par jour : séances guidées d'Ironmax + mobilité enregistrée par la montre (Polar « Entraînement », yoga…).
+   Si les deux existent le même jour, on garde le plus long (souvent la même séance, montre lancée pendant le guidage). */
+function mobWatch(){return ((typeof LIVE!=="undefined"&&LIVE&&LIVE.acts)||[]).filter(a=>a.sp==="mob")}
+function mobPerDay(){const g={},w={};S.sessions.filter(s=>s.complete||s.done>=60).forEach(s=>g[s.date]=(g[s.date]||0)+s.done);mobWatch().forEach(a=>w[a.date]=(w[a.date]||0)+(a.moving_time||0));
+  const out={};new Set(Object.keys(g).concat(Object.keys(w))).forEach(d=>out[d]=Math.max(g[d]||0,w[d]||0));return {out,g,w}}
 function stats(){
-  const done=S.sessions.filter(s=>s.complete||s.done>=60);
-  const days=new Set(done.map(s=>s.date));
+  const done=S.sessions.filter(s=>s.complete||s.done>=60),MP=mobPerDay();
+  const days=new Set(Object.keys(MP.out).filter(d=>MP.out[d]>=60));
   let streak=0;const d=new Date();if(!days.has(dkey(d)))d.setDate(d.getDate()-1);
   while(days.has(dkey(d))){streak++;d.setDate(d.getDate()-1)}
   const now=new Date();const mon=new Date(now);mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
-  const week=done.filter(s=>s.ts>=mon.getTime()).reduce((a,s)=>a+s.done,0);
-  return {streak,week:Math.round(week/60),n:done.length,days,mon};
+  const mk=dkey(mon),week=Object.keys(MP.out).filter(d=>d>=mk).reduce((a,d)=>a+MP.out[d],0);
+  const extra=mobWatch().filter(a=>(MP.w[a.date]||0)>(MP.g[a.date]||0)+300).length;
+  return {streak,week:Math.round(week/60),n:done.length+extra,days,mon};
 }
 function vSuivi(){
   const SUB=[["bilan","Bilan"],["charge","Charge"],["progres","Progrès"],["recup","Récup"],["objectifs","Objectifs"],["mob","Mobilité"]];
@@ -773,11 +779,13 @@ function vSuivi(){
 }
 function vSuiviMob(){
   const st=stats();
-  const perDay={};S.sessions.forEach(s=>{perDay[s.date]=(perDay[s.date]||0)+s.done});
+  const MP=mobPerDay(),perDay=MP.out;
   const start=new Date(st.mon);start.setDate(start.getDate()-21);
   let heat=["L","M","M","J","V","S","D"].map(l=>`<div class="dn">${l}</div>`).join("");
   for(let i=0;i<28;i++){const d=new Date(start);d.setDate(d.getDate()+i);const k=dkey(d);const v=perDay[k]||0;heat+=`<div class="${v>=480?"l2":v>0?"l1":""}${k===today()?" today":""}"></div>`}
-  const list=S.sessions.slice(0,40).map(s=>{const d=new Date(s.ts);const del=UI.confirmDel===s.id;
+  const wx=mobWatch().filter(a=>(MP.w[a.date]||0)>(MP.g[a.date]||0)+300).map(a=>({id:"w"+a.id,ts:new Date(a.start_date_local).getTime(),date:a.date,title:"Mobilité enregistrée par la montre",done:a.moving_time||0,n:0,complete:true,watch:1}));
+  const list=S.sessions.concat(wx).sort((p,q)=>q.ts-p.ts).slice(0,40).map(s=>{if(s.watch){const d=new Date(s.ts);return `<div class="hist"><div class="d">${d.getDate()}<small>${d.toLocaleDateString("fr-FR",{month:"short"})}</small></div><div class="m"><b>⌚ ${esc(s.title)}</b><span class="muted">${Math.round(s.done/60)} min</span></div></div>`}
+    const d=new Date(s.ts);const del=UI.confirmDel===s.id;
     return `<div class="hist"><div class="d">${d.getDate()}<small>${d.toLocaleDateString("fr-FR",{month:"short"})}</small></div><div class="m"><b>${esc(s.title)}</b><span class="muted">${Math.round(s.done/60)} min · ${s.n} exos${s.complete?"":" · interrompue"}</span></div>${del?`<button class="btn red" data-act="delok" data-id="${s.id}">Supprimer</button>`:`<button class="x" data-act="del" data-id="${s.id}">×</button>`}</div>`}).join("");
   return `<div class="row"><div class="stat"><b>${st.streak}</b><span>jour${st.streak>1?"s":""} d'affilée</span></div><div class="stat"><b>${st.week}</b><span>min cette semaine</span></div><div class="stat"><b>${st.n}</b><span>séances</span></div></div>
   <div class="card"><div class="muted" style="font-size:13px">4 dernières semaines</div><div class="heat">${heat}</div></div>
@@ -1299,7 +1307,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.23"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.24"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
