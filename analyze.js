@@ -79,7 +79,13 @@
       // la FC suit l'allure avec 1 à 3 min de retard : on recule le début du tempo tant que l'allure y est déjà plus rapide
       if (tStart != null) { const baseV = med(val.slice(a, Math.floor(val.length * .55))), mv = (x, y) => mean(val.slice(Math.max(0, x), y).filter(v => v > .5));
         let s0 = tStart; while (s0 > tStart - 180 && mv(s0 - 60, s0) >= baseV * 1.06) s0 -= 10; tStart = s0; }
-      if (tStart != null) { const ix = moveIdx(tStart, val.length); if (ix.length >= 480) { tempo = { s: tStart, dur: ix.length, v: mean(ix.map(i => val[i])), hr: mean(ix.map(i => hr[i]).filter(h => h > 30)) }; b = tStart; } }
+      // fin du tempo : la dernière minute où l'allure (moyenne 60 s) est encore nettement au-dessus de l'endurance.
+      // Un arrêt court (feu, regroupement) est toléré ; un retour au trot après le bloc ne compte plus dans le tempo.
+      let tEnd = val.length;
+      if (tStart != null) { const baseV = med(val.slice(a, Math.floor(val.length * .55))), v60 = i => { const w = val.slice(Math.max(0, i - 59), i + 1).filter(v => v > .5); return w.length >= 20 ? mean(w) : null; };
+        let last = null; for (let i = tStart; i < val.length; i++) { const v = v60(i); if (v != null && v >= baseV * 1.06) last = i; else if (last != null && i - last > 75) break; }
+        if (last != null && last - tStart >= 300) tEnd = Math.min(val.length, last + 1); }
+      if (tStart != null) { const ix = moveIdx(tStart, tEnd); if (ix.length >= 300) { tempo = { s: tStart, dur: ix.length, v: mean(ix.map(i => val[i])), hr: mean(ix.map(i => hr[i]).filter(h => h > 30)), cool: Math.round(moveIdx(tEnd, val.length).length / 60) }; b = tStart; } }
       const m = a + ((b - a) >> 1), ef = (x, y) => mean(val.slice(x, y).filter(v => v > 0)) / mean(hr.slice(x, y).filter(h => h > 30));
       const d = (ef(a, m) / ef(m, b) - 1) * 100;
       const zi = moveIdx(0, b);
@@ -88,7 +94,7 @@
       const dTxt = `dérive cardiaque ${d.toFixed(1).replace(".", ",")} % (${d <= 3 ? "très stable" : d <= 5 ? "correcte" : "marquée : chaleur, hydratation ou fatigue"})`;
       if (tempo) {
         res.reps = [{ dur: zi.length, v: res.sum.avgV, hr: res.sum.avgHR, label: "Z2" }, { dur: tempo.dur, v: tempo.v, hr: tempo.hr, label: "Tempo" }];
-        res.comment = `Z2 : ${fmtV(res.sum.avgV)} pour ${Math.round(res.sum.avgHR)} bpm · ${dTxt} · tempo final ${Math.round(tempo.dur / 60)}' à ${fmtV(tempo.v)}, ${Math.round(tempo.hr)} bpm.`;
+        res.comment = `Z2 : ${fmtV(res.sum.avgV)} pour ${Math.round(res.sum.avgHR)} bpm · ${dTxt} · tempo final ${Math.round(tempo.dur / 60)}' à ${fmtV(tempo.v)}, ${Math.round(tempo.hr)} bpm${tempo.cool >= 2 ? ` · puis ${tempo.cool}' de retour au calme` : ""}.`;
       } else res.comment = `${fmtV(res.sum.avgV)} pour ${Math.round(res.sum.avgHR)} bpm de moyenne · ${dTxt}.`;
       return res;
     }
