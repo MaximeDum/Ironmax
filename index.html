@@ -1299,7 +1299,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.22"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.23"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1352,7 +1352,7 @@ function planTarget(s){
   if(bike||s.d==="course")return {sport:s.d,n:0,target:0};
   return null;
 }
-const AV=12; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
+const AV=13; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
 /* Dérive de la Z2 après les blocs (sorties longues) : FC en Z2 avant le 1er bloc vs après le dernier, à puissance comparable */
 function z2DriftOf(st,ftp){const w=st.watts,h=st.heartrate;if(!w||!h||!ftp)return null;const n=Math.min(w.length,h.length);if(n<3600)return null;
   const sm=k=>{const o=new Array(n);let acc=0;for(let i=0;i<n;i++){acc+=(w[i]||0);if(i>=k)acc-=(w[i-k]||0);o[i]=acc/Math.min(i+1,k)}return o},w30=sm(30),w60=sm(60);

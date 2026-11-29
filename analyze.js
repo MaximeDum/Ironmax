@@ -86,6 +86,11 @@
         let last = null; for (let i = tStart; i < val.length; i++) { const v = v60(i); if (v != null && v >= baseV * 1.06) last = i; else if (last != null && i - last > 75) break; }
         if (last != null && last - tStart >= 300) tEnd = Math.min(val.length, last + 1); }
       if (tStart != null) { const ix = moveIdx(tStart, tEnd); if (ix.length >= 300) { tempo = { s: tStart, dur: ix.length, v: mean(ix.map(i => val[i])), hr: mean(ix.map(i => hr[i]).filter(h => h > 30)), cool: Math.round(moveIdx(tEnd, val.length).length / 60) }; b = tStart; } }
+      // un tour de montre en fin de séance nettement plus rapide que l'endurance = le tempo, tel que l'athlète l'a découpé
+      if (st.laps && st.laps.length) { const baseV = med(val.slice(a, Math.floor(val.length * .55))), L = st.laps.filter(l => l[1] - l[0] >= 300);
+        const lt = L.length ? L[L.length - 1] : null;
+        if (lt && lt[0] > a + 1200 && val.length - lt[1] <= 240) { const ix = moveIdx(lt[0], Math.min(lt[1], val.length)), v = mean(ix.map(i => val[i]));
+          if (ix.length >= 300 && v >= baseV * 1.06) { tempo = { s: lt[0], dur: ix.length, v, hr: mean(ix.map(i => hr[i]).filter(h => h > 30)), cool: Math.round(moveIdx(lt[1], val.length).length / 60), lap: 1 }; b = lt[0]; } } }
       const m = a + ((b - a) >> 1), ef = (x, y) => mean(val.slice(x, y).filter(v => v > 0)) / mean(hr.slice(x, y).filter(h => h > 30));
       const d = (ef(a, m) / ef(m, b) - 1) * 100;
       const zi = moveIdx(0, b);
