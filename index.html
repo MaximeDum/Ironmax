@@ -108,7 +108,7 @@ textarea{width:100%;min-height:90px;background:var(--card2);color:var(--txt);bor
 .toast{position:fixed;left:50%;bottom:calc(var(--sab) + 92px);transform:translateX(-50%) translateY(20px);opacity:0;background:var(--txt);color:#111;padding:10px 16px;border-radius:99px;font-weight:600;font-size:14px;transition:.25s;z-index:60;pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%)}
 /* sheet */
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:none;align-items:flex-end;justify-content:center}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:70;display:none;align-items:flex-end;justify-content:center}
 .ov.show{display:flex}
 .sheet{background:var(--card);width:100%;max-width:560px;border-radius:26px 26px 0 0;padding:10px 20px calc(var(--sab) + 20px);max-height:88vh;overflow:auto;animation:up .25s ease}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
@@ -933,6 +933,7 @@ document.addEventListener("click",ev=>{
     case"sfn":swimFixN(+v);break;
     case"blkfix":blkFixPopup(v);break;
     case"bfadd":UI.bf.rows.push({s:0,d:600,on:true,src:"main"});blkFixDraw();break;
+    case"bflaps":UI.bf.showLaps=!UI.bf.showLaps;blkFixDraw();break;
     case"bfsave":blkFixSave(false);break;
     case"bfclear":blkFixSave(true);break;
     case"sfmed":swimFixMed();break;
@@ -1314,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.32"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.33"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1601,22 +1602,41 @@ function swimFixN(dn){const f=UI.sf,M=f.laps.filter(l=>l.role==="main");
 /* Correction des blocs course / vélo : début + durée de chaque bloc de travail (pré-rempli avec les blocs détectés et les tours de la montre) */
 const hms=t=>{t=Math.max(0,Math.round(t));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0")};
 const pHms=v=>{const p=String(v||"").trim().split(":").map(Number);if(p.some(isNaN))return null;return p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:p[0]*60};
+/* segments nettement plus soutenus que le reste de la séance (allure 60 s ≥ +6 % de l'allure médiane en course, ≥ 85 % FTP à vélo), ≥ 3 min */
+function fastSegs(st,sp){const t=st.time||[],x=sp==="velo"?(st.watts||[]):(st.velocity_smooth||[]);if(!t.length||!x.length)return [];
+  const n=t.length,sm=[];let acc=0,q=[];for(let i=0;i<n;i++){q.push(x[i]||0);acc+=x[i]||0;while(t[i]-t[i-q.length+1]>=60){acc-=q.shift()}sm.push(acc/q.length)}
+  const mv=sm.filter(v=>v>(sp==="velo"?40:1)).sort((p,q)=>p-q),med=mv[Math.floor(mv.length/2)]||0,thr=sp==="velo"?.85*INP.ftp:med*1.06;
+  const out=[];let s0=null,last=null;for(let i=0;i<n;i++){if(sm[i]>=thr){if(s0==null)s0=t[i];last=t[i]}else if(s0!=null&&t[i]-last>90){if(last-s0>=180)out.push([s0,last]);s0=null}}
+  if(s0!=null&&last-s0>=180)out.push([s0,last]);return out.map(o=>[Math.max(0,o[0]-30),o[1]])}   // la moyenne 60 s retarde le début : on recule de 30 s
 async function blkFixPopup(id){const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===String(id));if(!a)return;
   $("#sheet").innerHTML=`<div class="grab"></div><h3>✏️ Corriger les blocs</h3><div class="muted">Récupération de la séance…</div>`;$("#ov").classList.add("show");
   let st=null,laps=[];try{st=await actStreams(a,"time,watts,heartrate,velocity_smooth");laps=await actLaps(a,st)}catch(e){}
   if(!st||!st.time){$("#sheet").innerHTML=`<div class="grab"></div><h3>✏️ Corriger les blocs</h3><div class="muted">Impossible de récupérer la séance (hors ligne ?). Réessaie après une synchro.</div>`;return}
-  const an=ANA[a.id],cur=(BLKFIX[id]&&BLKFIX[id].laps)||((an&&an.reps)||[]).filter(r=>r[6]!=null&&r[4]!=="Z2").map(r=>[r[6],r[6]+r[0]]);
-  const rows=cur.map(l=>({s:l[0],d:l[1]-l[0],on:true,src:"bloc"}));
-  (laps||[]).forEach(l=>{if(l[1]-l[0]>=60&&!rows.some(r=>Math.abs(r.s-l[0])<20&&Math.abs(r.d-(l[1]-l[0]))<20))rows.push({s:l[0],d:l[1]-l[0],on:false,src:"tour"})});
-  rows.sort((p,q)=>p.s-q.s);UI.bf={id,sp:a.sp,rows,st};blkFixDraw()}
+  const an=ANA[a.id],saved=BLKFIX[id]&&BLKFIX[id].laps,det=((an&&an.reps)||[]).filter(r=>r[6]!=null&&r[4]!=="Z2").map(r=>[r[6],r[6]+r[0]]),auto=fastSegs(st,a.sp);
+  const rows=[],near=(r,l)=>Math.abs(r.s-l[0])<60&&Math.abs(r.d-(l[1]-l[0]))<90;
+  // proposition par défaut : les blocs enregistrés, sinon les segments soutenus trouvés dans la séance, sinon les blocs détectés
+  (saved||(auto.length?auto:det)).forEach(l=>rows.push({s:l[0],d:l[1]-l[0],on:true,src:saved?"corrigé":auto.length?"auto":"bloc"}));
+  det.forEach(l=>{if(!rows.some(r=>near(r,l)))rows.push({s:l[0],d:l[1]-l[0],on:false,src:"bloc"})});
+  (laps||[]).forEach(l=>{if(l[1]-l[0]>=60&&!rows.some(r=>near(r,l)))rows.push({s:l[0],d:l[1]-l[0],on:false,src:"tour"})});
+  rows.sort((p,q)=>p.s-q.s);UI.bf={id,sp:a.sp,rows,st,showLaps:false};blkFixDraw()}
 function blkStat(st,s,d,sp){const t=st.time||[];let n=0,h=0,hn=0,v=0,w=0;for(let i=0;i<t.length;i++){if(t[i]<s||t[i]>=s+d)continue;n++;const hr=(st.heartrate||[])[i];if(hr>30){h+=hr;hn++}v+=(st.velocity_smooth||[])[i]||0;w+=(st.watts||[])[i]||0}
-  if(!n)return "—";return (sp==="velo"?Math.round(w/n)+" W":v>0?paceKm(v/n*3.6)+"/km":"—")+(hn?" · "+Math.round(h/hn):"")}
-function blkFixDraw(){const f=UI.bf,tot=(f.st.time||[]).slice(-1)[0]||0;
+  if(!n)return "—";return (sp==="velo"?Math.round(w/n)+" W":v>0?paceKm(v/n*3.6)+"/km":"—")+(hn?" · "+Math.round(h/hn)+" bpm":"")}
+function blkChart(f){const t=f.st.time||[],x=f.sp==="velo"?(f.st.watts||[]):(f.st.velocity_smooth||[]);if(!t.length)return"";const T=t[t.length-1]||1,W=340,H=90,step=Math.max(1,Math.floor(t.length/170));
+  const pts=[];for(let i=0;i<t.length;i+=step){const seg=x.slice(Math.max(0,i-30),i+30).filter(v=>v>(f.sp==="velo"?0:.8));pts.push([t[i],seg.length?seg.reduce((p,q)=>p+q,0)/seg.length:null])}
+  const vals=pts.map(p=>p[1]).filter(v=>v!=null).sort((p,q)=>p-q),lo=vals[Math.floor(vals.length*.03)]||0,hi=vals[Math.floor(vals.length*.98)]||1;
+  const X=s=>8+(W-16)*s/T,Y=v=>6+(H-22)*(1-(Math.min(hi,Math.max(lo,v))-lo)/Math.max(.01,hi-lo));
+  let o=`<svg class="chart" viewBox="0 0 ${W} ${H}">`+f.rows.filter(r=>r.on).map(r=>`<rect x="${X(r.s)}" y="2" width="${Math.max(2,X(r.s+r.d)-X(r.s))}" height="${H-18}" fill="var(--acc)" opacity=".22" rx="3"/>`).join("");
+  o+=`<polyline points="${pts.filter(p=>p[1]!=null).map(p=>X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join(" ")}" fill="none" stroke="var(--txt)" stroke-width="1.6" opacity=".85"/>`;
+  for(let k=0;k<=T;k+=T>5400?1800:T>2400?900:600)o+=`<text x="${X(k)}" y="${H-3}" text-anchor="middle">${hms(k).replace(/:00$/,"")}</text>`;
+  return o+`</svg><div class="muted" style="font-size:11.5px">${f.sp==="velo"?"Puissance":"Allure (plus haut = plus vite)"} sur toute la séance · zones rouges = blocs cochés</div>`}
+function blkFixDraw(){const f=UI.bf,tot=(f.st.time||[]).slice(-1)[0]||0,R=f.rows.map((r,i)=>[r,i]).filter(([r])=>r.src!=="tour"||f.showLaps||r.on),nL=f.rows.filter(r=>r.src==="tour").length;
+  const tag={auto:"repéré dans la séance",bloc:"détecté",corrigé:"ta correction",tour:"⌚ tour",main:"ajouté"};
   $("#sheet").innerHTML=`<div class="grab"></div><h3 style="font-family:var(--disp);font-weight:800;font-size:21px;margin:2px 0">✏️ Corriger les blocs</h3>
-  <div class="muted" style="font-size:12.5px">Coche les blocs de travail${f.sp==="course"?" (pour une sortie continue : le tempo)":""} et ajuste leur début et leur durée (h:mm:ss depuis le début de la séance, durée totale ${hms(tot)}). Ironmax réanalyse avec ces blocs.</div>
-  <table class="rt" style="margin-top:8px"><tr><th></th><th>Début</th><th>Durée</th><th>${f.sp==="velo"?"Puiss.":"Allure"} · FC</th></tr>
-  ${f.rows.map((r,i)=>`<tr${r.on?' style="background:rgba(228,0,43,.08)"':""}><td><input type="checkbox" data-bf="on" data-i="${i}" ${r.on?"checked":""}></td><td><input class="inp" style="width:78px;padding:4px" data-bf="s" data-i="${i}" value="${hms(r.s)}"></td><td><input class="inp" style="width:56px;padding:4px" data-bf="d" data-i="${i}" value="${hms(r.d)}"></td><td style="font-size:12px">${blkStat(f.st,r.s,r.d,f.sp)}${r.src==="tour"?' <span class="muted">⌚</span>':""}</td></tr>`).join("")}</table>
-  <div class="row" style="margin-top:8px"><button class="btn" data-act="bfadd">＋ Bloc</button></div>
+  <div class="muted" style="font-size:12.5px">Coche les blocs de travail${f.sp==="course"?" (sortie continue : coche seulement le tempo)":""}. Début et durée en h:mm:ss depuis le départ (séance de ${hms(tot)}).</div>
+  ${blkChart(f)}
+  <table class="rt" style="margin-top:6px"><tr><th></th><th>Début</th><th>Durée</th><th>${f.sp==="velo"?"Puiss.":"Allure"} · FC</th></tr>
+  ${R.map(([r,i])=>`<tr${r.on?' style="background:rgba(228,0,43,.08)"':""}><td><input type="checkbox" data-bf="on" data-i="${i}" ${r.on?"checked":""}></td><td><input class="inp" style="width:78px;padding:4px" data-bf="s" data-i="${i}" value="${hms(r.s)}"></td><td><input class="inp" style="width:58px;padding:4px" data-bf="d" data-i="${i}" value="${hms(r.d)}"></td><td style="font-size:12px">${blkStat(f.st,r.s,r.d,f.sp)}<div class="muted" style="font-size:10.5px">${tag[r.src]||""}</div></td></tr>`).join("")}</table>
+  <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn" data-act="bfadd">＋ Bloc</button>${nL?`<button class="btn" data-act="bflaps">${f.showLaps?"Masquer":"Voir"} les ${nL} tours de la montre</button>`:""}</div>
   <div class="row" style="margin-top:12px"><button class="btn" style="flex:1" data-act="bfclear">Détection auto</button><button class="btn" style="flex:2;background:var(--acc);color:#fff" data-act="bfsave">Enregistrer</button></div>`;
   $("#ov").classList.add("show");
   $("#sheet").querySelectorAll("[data-bf]").forEach(el=>el.addEventListener("change",()=>{const r=f.rows[+el.dataset.i],k=el.dataset.bf;if(k==="on")r.on=el.checked;else{const v=pHms(el.value);if(v!=null){if(k==="s")r.s=v;else r.d=Math.max(30,v)}}blkFixDraw()}))}
@@ -1624,6 +1644,7 @@ async function blkFixSave(clear){const f=UI.bf;if(!f)return;
   if(clear)delete BLKFIX[f.id];else BLKFIX[f.id]={laps:f.rows.filter(r=>r.on).sort((p,q)=>p.s-q.s).map(r=>[r.s,r.s+r.d]),at:Date.now()};
   lsSet("ironmax.blkfix",BLKFIX);delete ANA[f.id];const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===String(f.id));UI.bf=null;closeSheet();
   if(a){try{await analyzeRecent([a])}catch(e){}lsSet("ironmax.ana",ANA)}recompute();render();schedGh&&schedGh();if(a)sessDetail(a.id)}
+
 function swimFixSave(clear){const f=UI.sf;if(!f)return;
   if(clear)delete SWIMFIX[f.id];else SWIMFIX[f.id]={laps:f.laps.filter(l=>l.d>0&&l.t>0).map(l=>({d:l.d,t:l.t,hr:l.hr||0,w:l.role==="main",role:l.role,est:l.est||undefined})),watch:f.watch,at:Date.now()};
   lsSet("ironmax.swimfix",SWIMFIX);delete ANA[f.id];recompute();
