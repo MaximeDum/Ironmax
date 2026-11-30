@@ -1310,7 +1310,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.29"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.30"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1363,7 +1363,7 @@ function planTarget(s){
   if(bike||s.d==="course")return {sport:s.d,n:0,target:0};
   return null;
 }
-const AV=14; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
+const AV=15; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
 /* Dérive de la Z2 après les blocs (sorties longues) : FC en Z2 avant le 1er bloc vs après le dernier, à puissance comparable */
 function z2DriftOf(st,ftp){const w=st.watts,h=st.heartrate;if(!w||!h||!ftp)return null;const n=Math.min(w.length,h.length);if(n<3600)return null;
   const sm=k=>{const o=new Array(n);let acc=0;for(let i=0;i<n;i++){acc+=(w[i]||0);if(i>=k)acc-=(w[i-k]||0);o[i]=acc/Math.min(i+1,k)}return o},w30=sm(30),w60=sm(60);
@@ -1515,9 +1515,16 @@ function swimAna(a){
   if(ps&&pctD<85)warn.push(`volume à ${Math.round(pctD)} % du prévu`);
   if(feel==="facile"&&zone==="soutenu")warn.push("plus intense que prévu");
   if(feel==="soutenu"&&(zone==="facile"||M.p>css+8))warn.push("moins soutenu que prévu");
-  const onTarget=feel==="soutenu"?M.p<=css+2:feel==="modere"?M.p<=css+4:true;
-  const progress=dRef!=null&&dRef<=-3&&(!refHr||!M.hr||M.hr<=refHr+3);
-  const verdict=warn.length?"warn":(pctD>=95||!ps)&&(progress||(feel!=="facile"&&onTarget&&M.p<=css))?"up":"ok";
+  // objectif = allure cible + FC habituelle pour ce type de séance. Bonne : les deux dans l'objectif.
+  // Excellente : un critère meilleur que l'objectif (≥ 1 s/100 sous la cible, ou FC ≥ 3 bpm sous l'habitude) et l'autre dans l'objectif.
+  const tgtP=feel==="soutenu"?css:feel==="modere"?css+4:null;
+  const spdOk=tgtP==null?true:M.p<=tgtP+2,spdBetter=(tgtP!=null&&M.p<=tgtP-1)||(dRef!=null&&dRef<=-3);
+  const hrOk=!refHr||!M.hr||M.hr<=refHr+3,hrBetter=!!(refHr&&M.hr&&M.hr<=refHr-3);
+  const onTarget=spdOk,progress=dRef!=null&&dRef<=-3&&hrOk;
+  const verdict=warn.length?"warn":(pctD>=95||!ps)&&spdOk&&hrOk&&(spdBetter||hrBetter)?"up":"ok";
+  // équivalent continu : 15" de récup toutes les 100 m permettent de nager plus vite ; ≈ +30 % du ratio récup/effort
+  const recS=(()=>{const m=planMain&&planMain.t.match(/r\s*(\d+)\s*["”]/);return m?+m[1]:planMain&&/r\s*(\d+)\s*'/.test(planMain.t)?+planMain.t.match(/r\s*(\d+)\s*'/)[1]*60:null})();
+  const mainN=M.laps?M.laps.filter(l=>l.role==="main").length:1,cont=recS&&mainN>1?M.p*(1+.3*recS/(M.t/mainN)):null;
   const G={up:"Excellente",ok:"Bonne",warn:"Moyenne"}[verdict];
   // commentaire
   const lab=Object.assign({},SWLAB,{main:"bloc principal"});
@@ -1525,13 +1532,14 @@ function swimAna(a){
   if(M.laps){const mains=M.laps.filter(l=>l.role==="main");bits.push(`bloc principal ${mains.length>1?mains.length+" × "+Math.round(M.d/mains.length)+" m":M.d.toLocaleString("fr-FR")+" m"+(mains.length===1?" d'une traite":"")} à ${toMMSS(M.p)}/100 m${M.hr?`, FC ${Math.round(M.hr)} (${zone})`:""}`);
     if(mains.length>1){const ps2=mains.map(l=>l.t/(l.d/100));bits.push(`blocs ${ps2.map(toMMSS).join(", ")}${ps2[ps2.length-1]<ps2[0]-1?" (en accélérant)":ps2[ps2.length-1]>ps2[0]+2?" (en ralentissant)":" (réguliers)"}`)}}
   else bits.push(`${toMMSS(M.p)}/100 m sur la séance${M.hr?`, FC ${Math.round(M.hr)} (${zone})`:""}`);
+  if(cont)bits.push(`équivalent continu ≈ ${toMMSS(cont)}/100 m (avec ${recS}" de récup, on nage ~${Math.round(cont-M.p)} s/100 plus vite qu'en continu)`);
   if(planMain)bits.push(`prévu : ${planMain.t.replace(/,$/,"")}`);
   bits.push(`seuil ${toMMSS(css)} : ${M.p<=css?"tu es au seuil ou mieux":`${Math.round(M.p-css)} s/100 m au-dessus, ${feel==="facile"?"normal pour une séance facile":feel==="soutenu"?"à rapprocher du seuil":"cohérent pour du modéré"}`}`);
   const cmpWhole=pv.some(o=>o.m.src==="séance")&&M.src==="tours";
   if(dRef!=null)bits.push(`vs ${pv.length>1?"tes "+pv.length+" dernières séances du même type":"ta séance du "+fdate(pv[0].x.date).replace(/\.$/,"")} : ${dRef<0?"−":"+"}${Math.abs(Math.round(dRef))} s/100 m${refHr&&M.hr?`, FC ${M.hr-refHr>=0?"+":"−"}${Math.abs(Math.round(M.hr-refHr))}`:""}${dRef<=-3?" : progrès":dRef>=4?" : plus lent (fatigue ? allure volontairement facile ?)":" : stable"}${cmpWhole?" (mesurées sur la séance entière)":""}`);
-  const concl=warn.length?`À surveiller : ${warn.join(", ")}.`:verdict==="up"?(progress?"Plus rapide que d'habitude pour le même effort.":"Bloc principal tenu au seuil."):`Conforme à la séance ${feel==="facile"?"facile":feel==="soutenu"?"soutenue":"modérée"} prévue.`;
+  const concl=warn.length?`À surveiller : ${warn.join(", ")}.`:verdict==="up"?(spdBetter&&hrBetter?"Plus rapide que l'objectif et cœur plus bas que d'habitude : excellent.":spdBetter?"Plus rapide que l'objectif, FC dans tes habitudes.":"Allure dans l'objectif avec un cœur plus bas que d'habitude."):`Conforme à la séance ${feel==="facile"?"facile":feel==="soutenu"?"soutenue":"modérée"} prévue.`;
   const reps=M.laps?M.laps.filter(l=>l.role!=="recup").map(l=>[l.t,l.d/l.t,l.hr||null,l.d,l.role==="main"?(M.laps.filter(q=>q.role==="main").length>1?"Bloc":"Bloc principal"):(SWLAB[l.role]||"Autre")]):null;
-  return {av:AV,title:ps?ps.title:"Natation",comment:bits.join(" · ")+". "+concl+(M.hr?" (FC au poignet dans l'eau : repère approximatif.)":""),verdict,sum:{dist:tot,sec100:M.p,pctD,zone,ref,dRef},sport:"nat",date:a.date,reps,crep:M.laps?1:0};
+  return {av:AV,title:ps?ps.title:"Natation",comment:bits.join(" · ")+". "+concl+(M.hr?" (FC au poignet dans l'eau : repère approximatif.)":""),verdict,sum:{dist:tot,sec100:M.p,pctD,zone,ref,dRef,cont:cont?Math.round(cont):null},sport:"nat",date:a.date,reps,crep:M.laps?1:0};
 }
 async function swimLaps(a){
   try{const d=await apiGetAbs("https://intervals.icu/api/v1/activity/"+encodeURIComponent(a.id)+"?intervals=true");
