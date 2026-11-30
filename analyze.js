@@ -18,7 +18,8 @@
     const t = st.time || st.hr.map((_, i) => i), T = Math.round(t[t.length - 1]) + 1, out = { hr: new Array(T), val: new Array(T), dist: st.distance ? new Array(T) : null };
     const val = st.watts || st.speed || [];
     let j = 0;
-    for (let s = 0; s < T; s++) { while (j < t.length - 1 && t[j + 1] <= s) j++; out.hr[s] = st.hr ? st.hr[j] : null; out.val[s] = val[j] != null ? val[j] : 0; if (out.dist) out.dist[s] = st.distance[j] != null ? st.distance[j] : (s ? out.dist[s - 1] : 0); }
+    for (let s = 0; s < T; s++) { while (j < t.length - 1 && t[j + 1] <= s) j++; const gap = j < t.length - 1 && t[j + 1] - t[j] > 3 && s > t[j] + 1;   // trou dans l'enregistrement (pause montre) : immobile, pas la dernière vitesse recopiée
+      out.hr[s] = st.hr ? st.hr[j] : null; out.val[s] = gap ? 0 : (val[j] != null ? val[j] : 0); if (out.dist) out.dist[s] = st.distance[j] != null ? st.distance[j] : (s ? out.dist[s - 1] : 0); }
     return out;
   }
   // FC nettoyée : un point qui s'écarte de plus de 10 bpm de la médiane sur 15 s est remplacé par cette médiane (pics de capteur).

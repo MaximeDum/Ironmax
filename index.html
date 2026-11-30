@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.34"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.35"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1368,7 +1368,7 @@ function planTarget(s){
   if(bike||s.d==="course")return {sport:s.d,n:0,target:0};
   return null;
 }
-const AV=17; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
+const AV=18; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
 /* Dérive de la Z2 après les blocs (sorties longues) : FC en Z2 avant le 1er bloc vs après le dernier, à puissance comparable */
 function z2DriftOf(st,ftp){const w=st.watts,h=st.heartrate;if(!w||!h||!ftp)return null;const n=Math.min(w.length,h.length);if(n<3600)return null;
   const sm=k=>{const o=new Array(n);let acc=0;for(let i=0;i<n;i++){acc+=(w[i]||0);if(i>=k)acc-=(w[i-k]||0);o[i]=acc/Math.min(i+1,k)}return o},w30=sm(30),w60=sm(60);
@@ -1621,7 +1621,7 @@ async function blkFixPopup(id){const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id
   rows.sort((p,q)=>p.s-q.s);UI.bf={id,sp:a.sp,rows,st,showLaps:false};blkFixDraw()}
 // allure d'un passage = distance / temps en mouvement (pauses exclues), comme Strava
 function blkStat(st,s,d,sp){const t=st.time||[],D=st.distance,V=st.velocity_smooth||[];let n=0,h=0,hn=0,w=0,mv=0,i0=-1,i1=-1,vs=0;for(let i=0;i<t.length;i++){if(t[i]<s||t[i]>=s+d)continue;if(i0<0)i0=i;i1=i;n++;const hr=(st.heartrate||[])[i];if(hr>30){h+=hr;hn++}w+=(st.watts||[])[i]||0;
-    const dt=i>0?Math.min(5,t[i]-t[i-1]):1;if((V[i]||0)>.8){mv+=dt;vs+=(V[i]||0)*dt}}
+    const dt=i>0?(t[i]-t[i-1]>3?1:t[i]-t[i-1]):1;if((V[i]||0)>.5){mv+=dt;vs+=(V[i]||0)*dt}}
   if(!n)return "—";const dist=D&&i1>i0?D[i1]-D[i0]:vs,pace=mv>0&&dist>0?dist/mv:0;
   return (sp==="velo"?Math.round(w/n)+" W":pace>0?paceKm(pace*3.6)+"/km":"—")+(hn?" · "+Math.round(h/hn)+" bpm":"")+(sp!=="velo"&&mv&&d-mv>20?` <span class="muted">(${hms(d-mv)} d'arrêt exclues)</span>`:"")}
 function blkChart(f){const t=f.st.time||[],x=f.sp==="velo"?(f.st.watts||[]):(f.st.velocity_smooth||[]);if(!t.length)return"";const T=t[t.length-1]||1,W=340,H=90,step=Math.max(1,Math.floor(t.length/170));
@@ -1638,11 +1638,11 @@ function blkFixDraw(){const f=UI.bf,tot=(f.st.time||[]).slice(-1)[0]||0,R=f.rows
   <div class="muted" style="font-size:12.5px">Coche les blocs de travail${f.sp==="course"?" (sortie continue : coche seulement le tempo)":""}. Début et durée en h:mm:ss depuis le départ (séance de ${hms(tot)}).</div>
   ${blkChart(f)}
   <table class="rt" style="margin-top:6px"><tr><th></th><th>Début</th><th>Durée</th><th>${f.sp==="velo"?"Puiss.":"Allure"} · FC</th></tr>
-  ${R.map(([r,i])=>`<tr${r.on?' style="background:rgba(228,0,43,.08)"':""}><td><input type="checkbox" data-bf="on" data-i="${i}" ${r.on?"checked":""}></td><td><input class="inp" style="width:78px;padding:4px" data-bf="s" data-i="${i}" value="${hms(r.s)}"></td><td><input class="inp" style="width:58px;padding:4px" data-bf="d" data-i="${i}" value="${hms(r.d)}"></td><td style="font-size:12px">${blkStat(f.st,r.s,r.d,f.sp)}<div class="muted" style="font-size:10.5px">${tag[r.src]||""}</div></td></tr>`).join("")}</table>
+  ${R.map(([r,i])=>`<tr${r.on?' style="background:rgba(228,0,43,.08)"':""}><td><input type="checkbox" data-bf="on" data-i="${i}" ${r.on?"checked":""}></td><td><input class="inp" style="width:78px;padding:4px" data-bf="s" data-i="${i}" value="${hms(r.s)}"></td><td><input class="inp" style="width:58px;padding:4px" data-bf="d" data-i="${i}" value="${hms(r.d)}" ${r.end?"disabled":""}><label style="display:block;font-size:10.5px;margin-top:2px"><input type="checkbox" data-bf="end" data-i="${i}" ${r.end?"checked":""}> jusqu'à la fin</label></td><td style="font-size:12px">${blkStat(f.st,r.s,r.d,f.sp)}<div class="muted" style="font-size:10.5px">${tag[r.src]||""}</div></td></tr>`).join("")}</table>
   <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn" data-act="bfadd">＋ Bloc</button>${nL?`<button class="btn" data-act="bflaps">${f.showLaps?"Masquer":"Voir"} les ${nL} tours de la montre</button>`:""}</div>
   <div class="row" style="margin-top:12px"><button class="btn" style="flex:1" data-act="bfclear">Détection auto</button><button class="btn" style="flex:2;background:var(--acc);color:#fff" data-act="bfsave">Enregistrer</button></div>`;
   $("#ov").classList.add("show");
-  $("#sheet").querySelectorAll("[data-bf]").forEach(el=>el.addEventListener("change",()=>{const r=f.rows[+el.dataset.i],k=el.dataset.bf;if(k==="on")r.on=el.checked;else{const v=pHms(el.value);if(v!=null){if(k==="s")r.s=v;else r.d=Math.max(30,v)}}blkFixDraw()}))}
+  $("#sheet").querySelectorAll("[data-bf]").forEach(el=>el.addEventListener("change",()=>{const r=f.rows[+el.dataset.i],k=el.dataset.bf;const T=(f.st.time||[]).slice(-1)[0]||0;if(k==="on")r.on=el.checked;else if(k==="end"){r.end=el.checked;if(r.end){r.d=Math.max(30,T-r.s);r.on=true}}else{const v=pHms(el.value);if(v!=null){if(k==="s"){r.s=v;if(r.end)r.d=Math.max(30,T-r.s)}else r.d=Math.max(30,v)}}blkFixDraw()}))}
 async function blkFixSave(clear){const f=UI.bf;if(!f)return;
   if(clear)delete BLKFIX[f.id];else BLKFIX[f.id]={laps:f.rows.filter(r=>r.on).sort((p,q)=>p.s-q.s).map(r=>[r.s,r.s+r.d]),at:Date.now()};
   lsSet("ironmax.blkfix",BLKFIX);delete ANA[f.id];const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===String(f.id));UI.bf=null;closeSheet();
