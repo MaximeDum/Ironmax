@@ -1310,7 +1310,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.30"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.31"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1518,7 +1518,7 @@ function swimAna(a){
   // objectif = allure cible + FC habituelle pour ce type de séance. Bonne : les deux dans l'objectif.
   // Excellente : un critère meilleur que l'objectif (≥ 1 s/100 sous la cible, ou FC ≥ 3 bpm sous l'habitude) et l'autre dans l'objectif.
   const tgtP=feel==="soutenu"?css:feel==="modere"?css+4:null;
-  const spdOk=tgtP==null?true:M.p<=tgtP+2,spdBetter=(tgtP!=null&&M.p<=tgtP-1)||(dRef!=null&&dRef<=-3);
+  const spdOk=tgtP==null?true:M.p<=tgtP+2,spdBetter=(tgtP!=null&&Math.round(M.p)<=tgtP-1)||(dRef!=null&&dRef<=-3);
   const hrOk=!refHr||!M.hr||M.hr<=refHr+3,hrBetter=!!(refHr&&M.hr&&M.hr<=refHr-3);
   const onTarget=spdOk,progress=dRef!=null&&dRef<=-3&&hrOk;
   const verdict=warn.length?"warn":(pctD>=95||!ps)&&spdOk&&hrOk&&(spdBetter||hrBetter)?"up":"ok";
