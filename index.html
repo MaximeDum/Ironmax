@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.35"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.36"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1392,6 +1392,10 @@ async function analyzeRecent(acts){
     if(a.sp==="nat"){const r=swimAna(a);if(r)ANA[a.id]=r;continue}
     if(!(a.sp==="velo"||a.sp==="course")||(a.moving_time||0)<1200)continue;
     const ps=plannedFor(a.date,a.sp,a);
+    if(ps&&ps.p&&ps.p.test==="RAMP"&&a.sp==="velo"){try{const st=await actStreams(a,"time,watts,heartrate");const t=st.time||[],w=st.watts||[];let best=0,q=[],acc=0;
+        for(let i=0;i<t.length;i++){q.push([t[i],w[i]||0]);acc+=w[i]||0;while(q.length&&t[i]-q[0][0]>=60){acc-=q.shift()[1]}if(t[i]-(q[0]||[t[i]])[0]>=55)best=Math.max(best,acc/q.length)}
+        const ftp=Math.round(best*.75),hm2=Math.max(0,...(st.heartrate||[]).filter(h=>h<230));
+        ANA[a.id]={title:"Ramp test",comment:`Ramp test · meilleure minute ${Math.round(best)} W · FC max ${hm2||"—"} bpm · FTP estimée ${ftp} W (75 % de la meilleure minute)${INP.ftp?` · avant : ${INP.ftp} W (${ftp>=INP.ftp?"+":"−"}${Math.abs(ftp-INP.ftp)} W)`:""}. Valide la nouvelle FTP dans la 🔔 : toutes tes zones suivront.`,verdict:"ok",sum:{ramp:{p1:Math.round(best),ftp}},sport:"velo",date:a.date,av:AV}}catch(e){}continue}
     if(!ps||!planTarget(ps)){if(!(ANA[a.id]&&ANA[a.id].av===AV))ANA[a.id]=ps?ANA[a.id]||freeAnalysis(a):freeAnalysis(a);
       if(needV&&ANA[a.id]){try{const raw=await apiGetAbs("https://intervals.icu/api/v1/activity/"+encodeURIComponent(a.id)+"/streams.json?types=time,heartrate,velocity_smooth");const st={};(Array.isArray(raw)?raw:Object.keys(raw).map(k=>({type:k,data:raw[k]}))).forEach(x=>st[x.type]=x.data);
         ANA[a.id].v140=st.heartrate&&st.velocity_smooth?IronAnalyze.speedAtHR({time:st.time,hr:st.heartrate,speed:st.velocity_smooth},140,{slope:RUNSLOPE}):null}catch(e){}}
@@ -1810,6 +1814,13 @@ function zwBuild(s){
   // fin de séance : 10' au total après le dernier bloc = 5' Z2 + 5' retour au calme
   const cool=()=>{blk(`Z2\n- 5m ${P(.62)}-${P(.68)}%\n\nRetour au calme\n- 5m ramp ${P(.58)}-${P(.45)}%`,10);cap("fin",130)};
   const min=s.min||60;
+  if(p.test==="RAMP"){
+    blk(`Échauffement\n- 10m ramp ${P(.40)}-${P(.60)}% 90rpm`,10,"échauffement",140);
+    const steps=[];for(let k=0;k<22;k++)steps.push(`- 1m ${P(.40+k*20/INP.ftp)}%`);
+    blk(`Ramp test : +20 W par minute jusqu'à l'épuisement\n${steps.join("\n")}`,22,"test","libre");
+    blk(`Retour au calme\n- 10m ramp ${P(.50)}-${P(.35)}%`,10,"fin",130);
+    return done();
+  }
   if(p.test==="FTP"){
     blk(`Échauffement\n- 14m ramp ${P(.45)}-${P(.75)}% 90rpm\n3x\n- 1m ${P(1.10)}%\n- 1m ${P(.50)}%`,20,"échauffement",150);
     blk(`Effort libre\n- À fond 5m ${P(1.10)}%\n- 10m ${P(.50)}%`,15,"effort 5'","libre");
@@ -1867,6 +1878,7 @@ function zwTitle(s){const k=s.k,p=s.p,W=x=>Wt(x,k)+"W",WL=x=>Wt(x,"long")+"W",mi
   const lab={ss:"Sweet spot",thr:"Seuil",vo2:"VO2max",ef:"Endurance de force",im:"Allure IM",tempo:"Tempo"}[k]||s.title||"Vélo";
   const dur=m=>m>=60?Math.floor(m/60)+"h"+(m%60?String(m%60).padStart(2,"0"):""):m+"'";
   if(p.test==="FTP")return "Test FTP 20'";
+  if(p.test==="RAMP")return "Ramp test FTP";
   const st=zSets(p.sets);
   if(["vo2","ss","thr","ef","im"].includes(k)&&st)return p.ou?`Over-unders ${st.n}x${st.d}' (${(p.oud||[3,2])[0]}' @${W(p.ou[0])} / ${(p.oud||[3,2])[1]}' @${W(p.ou[1])})`:`${lab} ${st.n}x${st.d}' @${W(p.w)}${p.rpm?" "+String(p.rpm).replace(/[–—]/g,"-")+"rpm":k==="ef"?" 65-70rpm":""}`;
   if(k==="tempo"&&p.tempo){const t=zSets(p.tempo);return `Z2 + tempo ${t?t.n+"x"+t.d+"'":(zMin(p.tempo)||30)+"'"} @${W(p.w)}`}
@@ -2305,6 +2317,9 @@ function adjustments(acts,eftp){
     let e=null;try{e=hrExpect({date:a.date,sport:"course",reps:an.reps})}catch(x){}if(e){const w=e.filter(q=>!q.z2);if(w.length&&w.reduce((t,q)=>t+q.d,0)/w.length>2)return false}return true};
   if(sq.length===2&&sq.every(okS))out.push({id:"seuil+",k:"seuil",d:+.01,u:"%VMA",t:"Seuil course validé 2 fois de suite",x:`Tous les blocs à l'allure, FC cohérente (${sq.map(a=>fdate(a.date)).reverse().join(" et ")})`,p:"Allure seuil −4 s/km environ (+1 % de VMA)"});
   if(eftp&&eftp>=INP.ftp*1.03)out.push({id:"ftp",k:"ftp",d:Math.round(eftp),u:"FTP",t:"FTP estimée en hausse",x:`eFTP Intervals.icu à ${Math.round(eftp)} W sur 30 jours (FTP actuelle ${INP.ftp} W)`,p:`Passer la FTP à ${Math.round(eftp)} W (ou attendre le prochain test)`});
+  // ramp test récent : nouvelle FTP à valider
+  {const rt=Object.values(ANA).filter(v=>v&&v.sum&&v.sum.ramp&&v.date>=dkey(new Date(Date.now()-14*864e5))).sort((p,q)=>p.date<q.date?1:-1)[0];
+    if(rt&&Math.abs(rt.sum.ramp.ftp-INP.ftp)>=2)out.push({id:"ftp-ramp-"+rt.date,k:"ftp",d:rt.sum.ramp.ftp,u:"FTP",src:"ramp test",t:`Ramp test du ${fdate(rt.date)} : FTP ${rt.sum.ramp.ftp} W`,x:`Meilleure minute ${rt.sum.ramp.p1} W × 75 % (FTP actuelle ${INP.ftp} W). Toutes tes zones et puissances cibles suivront.`,p:`FTP → ${rt.sum.ramp.ftp} W`})}
   // rappels datés (options laissées à Maxime) : « C'est noté » les retire, « Plus tard » les repousse d'une semaine
   const REM=[{id:"rem-run",from:"2027-01-04",t:"Rappel : ajouter un footing Z2",x:"Le build (22 févr.) passe à 4 courses par semaine. Un 3e footing facile dès maintenant rend la marche moins haute pour les tendons et le genou.",p:"Ajoute 40–45' à FC ≤ 140 bpm, le mardi ou le vendredi"},
     {id:"rem-swim",from:"2027-01-18",t:"Rappel : 2e séance de natation",x:"Une seule natation par semaine jusqu'au build : une 2e séance courte aide à préparer les 3,8 km.",p:"Ajoute 30–40' facile (technique ou continu) dans la semaine"}];
@@ -2316,7 +2331,7 @@ function adjustments(acts,eftp){
 function applyAdj(id){
   const o=(LIVE&&LIVE.adjust||[]).find(a=>a.id===id);if(!o)return;
   if(o.rem){const rs=lsGet(LSK.adj+".rem",{});rs[id]=1;lsSet(LSK.adj+".rem",rs);LIVE.adjust=LIVE.adjust.filter(a=>a.id!==id);lsSet(LSK.live,LIVE);render();return}
-  if(o.k==="ftp"){setInput("ftp",o.d,"eFTP Intervals.icu")}
+  if(o.k==="ftp"){setInput("ftp",o.d,o.src||"eFTP Intervals.icu")}
   else{const key=o.k==="ss"?["ss","tempo","ef"]:[o.k];key.forEach(k=>ADJ[k]=+((ADJ[k]||0)+o.d).toFixed(3));lsSet(LSK.adj,ADJ)}
   dismissAdj(id);toast("Ajustement appliqué au programme");
 }
@@ -2364,14 +2379,14 @@ function stepsBase(k,p,min,phase){
   switch(k){
     case"vo2":return [["Échauffement","10' progressif"],["Corps de séance",p.sets+" à "+Wt(p.w,"vo2")+" W · récup "+p.rec+" à "+Wt(.5,"vo2")+" W"],["Fin de séance","5' Z2 + 5' souple (récup du dernier bloc comprise)"]];
     case"ss":case"thr":case"ef":case"im":
-      if(p.test==="FTP")return stepsBase("test",p,min);
+      if(p.test==="FTP"||p.test==="RAMP")return stepsBase(p.test==="RAMP"?"ramp":"test",p,min);
       if(p.ou)return [["Échauffement","10' progressif"],["Corps de séance",p.sets+" en alternant "+(p.oud||[3,2])[0]+"' à "+Wt(p.ou[0],k)+" W et "+(p.oud||[3,2])[1]+"' à "+Wt(p.ou[1],k)+" W"+(p.rpm?" · "+p.rpm+" rpm":"")+" · récup "+p.rec+" Z1"],["Fin de séance","5' Z2 + 5' souple (récup du dernier bloc comprise)"]];
       if(!p.sets)return [["Endurance",hm(min)+" à "+Wr(.62,.70,"tempo")]];
       return [["Échauffement","10' progressif"],["Corps de séance",p.sets+" à "+Wt(p.w,k)+" W"+(p.rpm?" · "+p.rpm+" rpm":"")+" · récup "+p.rec+" à "+Wt(.55,k)+" W"],["Fin de séance","5' Z2 + 5' souple (récup du dernier bloc comprise)"]];
     case"tempo":
       return p.tempo?[["Échauffement","10' progressif"],["Z2",Math.max(20,Math.round(min-20-(zMin(p.tempo)||10)))+"' à "+Wr(.64,.70,"tempo")],["Tempo",p.tempo+" à "+Wt(p.w,"tempo")+" W"],["Fin de séance","5' Z2 + 5' souple (récup du dernier bloc comprise)"]]:[["Z2 facile",hm(min)+" à "+Wt(p.w,"tempo")+" W max · cadence libre"]];
     case"long":case"brick":case"sim":{const phase=arguments[3];
-      if(p.test==="FTP")return stepsBase("test",p,min);
+      if(p.test==="FTP"||p.test==="RAMP")return stepsBase(p.test==="RAMP"?"ramp":"test",p,min);
       const bike=Math.max(30,min-zMin(p.brick)),bt=String(p.blocks||""),st=zSets(bt),two=bt.match(/(\d+)\s*'\s*puis\s*(\d+)\s*'/);
       const bl=st?Array(st.n).fill(st.d):two?[+two[1],+two[2]]:bt&&zMin(bt)?[zMin(bt)]:[],lay=longLayout(bike,bl,bt);
       const a=[["Endurance Z2",hm(bike-bl.reduce((x,y)=>x+y,0))+" au total à "+Wr(p.z2-.03,p.z2+.03,"long")]];
@@ -2392,6 +2407,7 @@ function stepsBase(k,p,min,phase){
     case"muscuA":case"muscuB":{
       const reps=p.light?"2 × 10 · charges −20 %":(phase==="Base 1"||phase==="Base 2")?"3–4 × 8–12 · tempo 3-1-1":"3 × 8–10 · sans aller à l'échec";
       return [["Format",reps]].concat((PLAN.muscu[k]||[]).map((e,i)=>[String(i+1),e]));}
+    case"ramp":return [["Échauffement","10' facile (Z1 → Z2)"],["Ramp test","1' à "+Wt(.40,"thr")+" W, puis +20 W chaque minute jusqu'à l'épuisement (ERG on, cadence 85–95)"],["Résultat","FTP = 75 % de ta meilleure minute · Ironmax te la propose dans la 🔔"],["Retour au calme","10' très souple"],["Conseils","Reposé, bien hydraté, ventilateur à fond ; ne pars pas trop fort : les premières minutes doivent sembler faciles"]];
     case"test":return [["Échauffement","20' dont 3×1' à 110 % FTP"],["Effort libre","5' à fond puis 10' Z1"],["Test","20' à fond · FTP = 95 % de la moyenne"],["Retour au calme","10' souple"]];
   }
   return [];
@@ -2444,7 +2460,7 @@ function weekSessions(w){
   const dateOf=day=>{const d=new Date(w.start+"T00:00:00");d.setDate(d.getDate()+day);return dkey(d)};
   const dl=isDL(w),src=dl?(w.sd||w.s):w.s,auto=dl&&!w.sd;
   const lt=ed.light||[],sh=ed.short||[],ind=ed.indoor||{};
-  const base=src.filter(s0=>!rm.includes(s0.id)).map(s00=>{let s0=auto?deloadify(s00,(tpl[s00.id]||{}).k):s00;if(lt.includes(s00.id))s0=Object.assign(deloadify(s0,(tpl[s00.id]||{}).k),{lt:1});else if(sh.includes(s00.id))s0=shortenify(s0);s0=Object.assign({},s0,{indoor:!!ind[s00.id]});const s=(s0.p.alt&&vo2On)?Object.assign({},s0,{l:s0.p.alt.l,p:s0.p.alt.p,kk:s0.p.alt.k}):s0;const t=tpl[s.id];let pl=place(b.n,t);if(mv[s.id])pl=mv[s.id];return Object.assign({},s,{uid:s.id,k:s.kk||t.k,d:t.d,title:s.l||(s.dl&&/muscu/.test(t.k)?t.l.replace(/\s*\(.*\)$/,"")+" (légère)":t.l),day:pl.day,slot:pl.slot,date:dateOf(pl.day),moved:!!mv[s.id]})});
+  const base=src.filter(s0=>!rm.includes(s0.id)).map(s00=>{let s0=auto?deloadify(s00,(tpl[s00.id]||{}).k):s00;if(lt.includes(s00.id))s0=Object.assign(deloadify(s0,(tpl[s00.id]||{}).k),{lt:1});else if(sh.includes(s00.id))s0=shortenify(s0);s0=Object.assign({},s0,{indoor:!!ind[s00.id]});const s=(s0.p.alt&&vo2On)?Object.assign({},s0,{l:s0.p.alt.l,p:s0.p.alt.p,kk:s0.p.alt.k}):s0;const t=tpl[s.id];let pl=place(b.n,t);if(s.p&&s.p.day!=null&&!((SCHED[b.n]||{})[s.id]))pl={day:s.p.day,slot:s.p.slot||pl.slot};if(mv[s.id])pl=mv[s.id];return Object.assign({},s,{uid:s.id,k:s.kk||t.k,d:t.d,title:s.l||(s.dl&&/muscu/.test(t.k)?t.l.replace(/\s*\(.*\)$/,"")+" (légère)":t.l),day:pl.day,slot:pl.slot,date:dateOf(pl.day),moved:!!mv[s.id]})});
   const add=(ed.added||[]).map(a=>Object.assign({},a,{date:dateOf(a.day),added:true}));
   return base.concat(add).sort((a,c)=>a.day-c.day||SLOTS.indexOf(a.slot)-SLOTS.indexOf(c.slot));
 }

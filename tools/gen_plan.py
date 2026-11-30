@@ -30,9 +30,9 @@ SD[7]=[NAT(1,1500,1),S("ss",0,"Annulé (vélo chez le garagiste)",cancel=1),S("m
 W[8]=[NAT(2,2400),S("ss",80,None,sets="3×18'",w=pw(232),rec="5'"),S("mA",60),S("tempo",70,None,tempo="10'",w=pw(210)),S("seuil",60,None,sets="4×8'",v=.80,rec="2'"),S("mB",60),S("ef",65,"Over-unders",sets="3×12'",ou=[pw(230),pw(257)],oud=[2,1],rec="4'",rpm="85–90"),S("long",200,None,z2=pw(170),blocks="2×25'",w=pw(228)),S("lrun",80,None,v=.66,blk="15' tempo en fin de sortie")]
 W[9]=[NAT(3,2500),S("ss",85,None,sets="4×15'",w=pw(233),rec="5'"),S("mA",60),S("tempo",70,None,tempo="10'",w=pw(212)),S("seuil",60,None,sets="3×12'",v=.81,rec="2'30"),S("mB",60),S("ef",75,None,sets="3×15'",w=pw(207),rec="4'",rpm="66–68"),S("long",210,None,z2=pw(172),blocks="2×30'",w=pw(230)),S("lrun",90,None,v=.66,blk="20' tempo en fin de sortie")]
 W[10]=[NAT(4,2800),S("ss",90,None,sets="3×20'",w=pw(235),rec="5'"),S("mA",60),S("tempo",75,None,tempo="15'",w=pw(212)),S("seuil",60,None,sets="2×18'",v=.81,rec="3'"),S("mB",60),S("ef",75,"Over-unders",sets="3×15'",ou=[pw(230),pw(257)],oud=[2,1],rec="5'",rpm="85–90"),S("long",225,None,z2=pw(172),blocks="25' puis 60' en fin de sortie",w=pw(230),w2=pw(207)),S("lrun",95,None,v=.66,blk="15' tempo en fin de sortie")]
-SD[11]=[NAT(1,1800,1),S("ss",60,None,sets="2×15'",w=pw(232),rec="5'"),S("mA",45,"Muscu A légère",light=1),S("tempo",60,"Z2 facile",w=pw(165)),S("seuil",45,None,sets="2×8'",v=.80,rec="2'"),S("mB",45,"Muscu B légère",light=1),S("ef",50,None,sets="2×12'",w=pw(205),rec="4'"),S("long",70,"Test FTP 20' (sam. 12 déc.)",test="FTP"),S("lrun",60,"Footing 1h",v=.64)]
+SD[11]=[NAT(1,1800,1),S("ss",60,None,sets="2×15'",w=pw(232),rec="5'"),S("mA",45,"Muscu A légère",light=1),S("tempo",60,"Z2 facile",w=pw(165)),S("seuil",45,None,sets="2×8'",v=.80,rec="2'"),S("mB",45,"Muscu B légère",light=1),S("ef",45,"Ramp test (ven. 11 déc.)",test="RAMP",day=4,slot="soir"),S("long",90,"Sortie vélo facile",z2=.62),S("lrun",60,"Footing 1h",v=.64)]
 W[7]=[x if x["id"]!="seuil" else S("seuil",35,"Test VMA 6'",test="VMA") for x in W[8]]
-W[11]=[x if x["id"]!="long" else S("long",70,"Test FTP 20' (sam. 12 déc.)",test="FTP") for x in W[10]]
+W[11]=[S("ef",45,"Ramp test (ven. 11 déc.)",test="RAMP",day=4,slot="soir") if x["id"]=="ef" else S("long",90,"Sortie vélo facile",z2=.62) if x["id"]=="long" else x for x in W[10]]
 SVON[0]=True
 # --- Base 2 : monter la FTP (seuil varié), tempo et endurance de force en progression ---
 B2=[ # thr(sets,w,rec,vo2) tempo ef(sets,w) long(min,blocks,w) seuil(sets,v,rec) lrun(min,blk) nat
@@ -46,7 +46,7 @@ B2=[ # thr(sets,w,rec,vo2) tempo ef(sets,w) long(min,blocks,w) seuil(sets,v,rec)
 ]
 def base2_retest():
     # S21 : semaine de décharge avec retests (toutes les séances de la semaine-type, allégées)
-    return [NAT(1,2000,1),S("thr",60,"Retest FTP 20'",test="FTP"),S("mA",45,"Muscu A légère",light=1),S("tempo",60,"Z2 facile",w=.65),S("seuil",35,"Retest VMA 6'",test="VMA"),S("mB",45,"Muscu B légère",light=1),S("ef",45,None,sets="2×10'",w=.80,rec="4'"),S("long",150,None,z2=.68),S("lrun",60,None,v=.65)]
+    return [NAT(1,2000,1),S("thr",45,"Retest FTP (ramp test)",test="RAMP"),S("mA",45,"Muscu A légère",light=1),S("tempo",60,"Z2 facile",w=.65),S("seuil",35,"Retest VMA 6'",test="VMA"),S("mB",45,"Muscu B légère",light=1),S("ef",45,None,sets="2×10'",w=.80,rec="4'"),S("long",150,None,z2=.68),S("lrun",60,None,v=.65)]
 def base2(j,dl,n):
     if dl: return base2(min(j,6),False,n)
     c=B2[j];t=c["thr"]
@@ -135,8 +135,8 @@ for i in range(33):
         elif not dl: ctr[ph]=j+1
         ss={"Base 2":base2,"Build":build,"Spécifique":spec}.get(ph,lambda j,dl,n:taper(j,n))(j,dl,n) if ph!="Affûtage" else taper(j,n)
         ss=ovr(n,ss)
-    note={7:"Décharge · test VMA",11:"Décharge · test FTP",12:"Si FTP < 265 W au test : VO2max le lundi",13:"Vacances dès jeudi : charge normale, vélo sur le Look à la FC",14:"Décharge · reset des vacances (Look, course, natation)",21:"Décharge · retests FTP + VMA",32:"Semaine allégée · EVG",33:"Tour du Léman samedi",34:"Triathlon M dimanche (entraînement)",35:"Récup lundi-mardi après le M",39:"Semaine de course"}.get(n,"Décharge" if dl else "")
-    test={11:"Test FTP 20'",21:"Retest FTP + VMA",39:"IRONMAN"}.get(n)
+    note={7:"Décharge · test VMA",11:"Décharge · ramp test FTP vendredi",12:"Si FTP < 265 W au test : VO2max le lundi",13:"Vacances dès jeudi : charge normale, vélo sur le Look à la FC",14:"Décharge · reset des vacances (Look, course, natation)",21:"Décharge · retests FTP + VMA",32:"Semaine allégée · EVG",33:"Tour du Léman samedi",34:"Triathlon M dimanche (entraînement)",35:"Récup lundi-mardi après le M",39:"Semaine de course"}.get(n,"Décharge" if dl else "")
+    test={11:"Ramp test FTP",21:"Retest FTP + VMA",39:"IRONMAN"}.get(n)
     sd=SD.get(n)
     if n==21: sd=base2_retest()
     if n==14: sd=[dict(x,p=dict(x['p'])) for x in ss]
@@ -153,7 +153,7 @@ for i in range(33):
     weeks.append(w)
 blocks=[{"n":"Base 1","from":"2026-09-28","to":"2026-12-13","f":"FTP et endurance vélo · natation en entretien"},{"n":"Base 2","from":"2026-12-14","to":"2027-02-21","f":"Monter la FTP · volume sur les 3 sports"},{"n":"Build","from":"2027-02-22","to":"2027-04-25","f":"Allure IM · enchaînements · tenir 210 W"},{"n":"Spécifique","from":"2027-04-26","to":"2027-06-06","f":"Simulations · nutrition · eau libre"},{"n":"Affûtage","from":"2027-06-07","to":"2027-06-27","f":"Fraîcheur, rappels d'intensité"}]
 for b in blocks: b["tpl"]=[{"id":t[0],"k":t[1],"d":t[2],"l":t[3],"day":t[4],"slot":t[5]} for t in TPL[b["n"]]]
-plan={"version":3,"race":"2027-06-27","ftpTestDate":"2026-12-12","blocks":blocks,"weeks":weeks,
+plan={"version":3,"race":"2027-06-27","ftpTestDate":"2026-12-11","blocks":blocks,"weeks":weeks,
  "past":{"Base 1":{"from":"2026-09-28","plannedH":{"velo":32.0,"course":16.0,"nat":5.1,"muscu":10.9}}},
  "swim":{"1":["Technique","400 m souple · 8×50 m éducatifs · 6×100 m facile (4/10) r20\" · 200 m souple"],"2":["Fractionné modéré","400 m souple · 4×50 m · 5×300 m à 6/10 r20\" · 3×100 m vite · 200 m souple"],"3":["Endurance continue","400 m souple · bloc continu facile à 5/10 · 200 m souple"],"4":["Soutenu","400 m souple · 4×50 m · 8×100 m à 7–8/10 r15\" · 300 m pull-buoy · 200 m souple"]},
  "muscu":{"muscuA":["Développé couché","Tractions pronation","Rowing unilatéral haltère","Écarté poulie","Fentes bulgares","Leg curl","Superset biceps / triceps"],"muscuB":["Développé incliné","Tractions prise neutre","Face pull","Élévations latérales","Squat","Mollets","Superset curl marteau / dips"]},
