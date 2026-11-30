@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.33"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.34"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1368,7 +1368,7 @@ function planTarget(s){
   if(bike||s.d==="course")return {sport:s.d,n:0,target:0};
   return null;
 }
-const AV=16; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
+const AV=17; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
 /* Dérive de la Z2 après les blocs (sorties longues) : FC en Z2 avant le 1er bloc vs après le dernier, à puissance comparable */
 function z2DriftOf(st,ftp){const w=st.watts,h=st.heartrate;if(!w||!h||!ftp)return null;const n=Math.min(w.length,h.length);if(n<3600)return null;
   const sm=k=>{const o=new Array(n);let acc=0;for(let i=0;i<n;i++){acc+=(w[i]||0);if(i>=k)acc-=(w[i-k]||0);o[i]=acc/Math.min(i+1,k)}return o},w30=sm(30),w60=sm(60);
@@ -1398,7 +1398,7 @@ async function analyzeRecent(acts){
       continue}
     const plan=planTarget(ps);
     try{
-      const st=await actStreams(a,"time,watts,heartrate,velocity_smooth");
+      const st=await actStreams(a,"time,watts,heartrate,velocity_smooth,distance");
       const estPart=a.sp==="velo"&&a.bike!=="look"?fillPowerDropouts(st,a.date):0;
       // jonction entre deux parties : puissance des 30 s autour, pour qu'un bloc coupé en deux reste continu
       if(st.__gap&&st.watts){const tt=st.time;st.__gap.forEach(g=>{const near=st.watts.filter((x,k)=>Math.abs(tt[k]-tt[g])<=45&&x>0&&!st.__gap.includes(k));st.watts[g]=near.length?Math.round(near.reduce((u,v)=>u+v,0)/near.length):0});delete st.__gap}
@@ -1408,7 +1408,7 @@ async function analyzeRecent(acts){
       // tours de la montre (Intervals) pour compléter la détection automatique des blocs
       // tours de la montre (vélo et course), parties mises bout à bout ; un tour coupé par la jonction est recollé
       let laps=null,forced=false;if(bf&&bf.laps&&bf.laps.length){laps=bf.laps;forced=true}else{try{laps=await actLaps(a,st)}catch(e){}}
-      const res=IronAnalyze.analyze(plan,{time:st.time,hr:st.heartrate,watts:a.sp==="velo"?st.watts:null,speed:a.sp==="course"?st.velocity_smooth:null,power:a.sp==="course"?st.watts:null,laps,forced},{fcmax:INP.fcmax,fcrest:INP.fcrest,outdoor:outdoorRide(a)});
+      const res=IronAnalyze.analyze(plan,{time:st.time,hr:st.heartrate,watts:a.sp==="velo"?st.watts:null,speed:a.sp==="course"?st.velocity_smooth:null,distance:a.sp==="course"?st.distance:null,power:a.sp==="course"?st.watts:null,laps,forced},{fcmax:INP.fcmax,fcrest:INP.fcrest,outdoor:outdoorRide(a)});
       // dérive jugée avec le contexte : au lendemain d'une grosse séance (charge ≥ 120), jusqu'à 8 % est attendu
       if(res.sum&&res.sum.drift!=null&&!res.sum.n&&res.sum.drift>5&&res.sum.drift<=8){const prev=addDays(a.date,-1),ld=acts.filter(x=>x.date===prev).reduce((t,x)=>t+(x.icu_training_load||0),0);
         if(ld>=120){res.verdict="ok";res.comment=res.comment.replace("marquée : chaleur, hydratation ou fatigue","attendue au lendemain de ta grosse séance d'hier")}}
@@ -1610,7 +1610,7 @@ function fastSegs(st,sp){const t=st.time||[],x=sp==="velo"?(st.watts||[]):(st.ve
   if(s0!=null&&last-s0>=180)out.push([s0,last]);return out.map(o=>[Math.max(0,o[0]-30),o[1]])}   // la moyenne 60 s retarde le début : on recule de 30 s
 async function blkFixPopup(id){const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===String(id));if(!a)return;
   $("#sheet").innerHTML=`<div class="grab"></div><h3>✏️ Corriger les blocs</h3><div class="muted">Récupération de la séance…</div>`;$("#ov").classList.add("show");
-  let st=null,laps=[];try{st=await actStreams(a,"time,watts,heartrate,velocity_smooth");laps=await actLaps(a,st)}catch(e){}
+  let st=null,laps=[];try{st=await actStreams(a,"time,watts,heartrate,velocity_smooth,distance");laps=await actLaps(a,st)}catch(e){}
   if(!st||!st.time){$("#sheet").innerHTML=`<div class="grab"></div><h3>✏️ Corriger les blocs</h3><div class="muted">Impossible de récupérer la séance (hors ligne ?). Réessaie après une synchro.</div>`;return}
   const an=ANA[a.id],saved=BLKFIX[id]&&BLKFIX[id].laps,det=((an&&an.reps)||[]).filter(r=>r[6]!=null&&r[4]!=="Z2").map(r=>[r[6],r[6]+r[0]]),auto=fastSegs(st,a.sp);
   const rows=[],near=(r,l)=>Math.abs(r.s-l[0])<60&&Math.abs(r.d-(l[1]-l[0]))<90;
@@ -1619,8 +1619,11 @@ async function blkFixPopup(id){const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id
   det.forEach(l=>{if(!rows.some(r=>near(r,l)))rows.push({s:l[0],d:l[1]-l[0],on:false,src:"bloc"})});
   (laps||[]).forEach(l=>{if(l[1]-l[0]>=60&&!rows.some(r=>near(r,l)))rows.push({s:l[0],d:l[1]-l[0],on:false,src:"tour"})});
   rows.sort((p,q)=>p.s-q.s);UI.bf={id,sp:a.sp,rows,st,showLaps:false};blkFixDraw()}
-function blkStat(st,s,d,sp){const t=st.time||[];let n=0,h=0,hn=0,v=0,w=0;for(let i=0;i<t.length;i++){if(t[i]<s||t[i]>=s+d)continue;n++;const hr=(st.heartrate||[])[i];if(hr>30){h+=hr;hn++}v+=(st.velocity_smooth||[])[i]||0;w+=(st.watts||[])[i]||0}
-  if(!n)return "—";return (sp==="velo"?Math.round(w/n)+" W":v>0?paceKm(v/n*3.6)+"/km":"—")+(hn?" · "+Math.round(h/hn)+" bpm":"")}
+// allure d'un passage = distance / temps en mouvement (pauses exclues), comme Strava
+function blkStat(st,s,d,sp){const t=st.time||[],D=st.distance,V=st.velocity_smooth||[];let n=0,h=0,hn=0,w=0,mv=0,i0=-1,i1=-1,vs=0;for(let i=0;i<t.length;i++){if(t[i]<s||t[i]>=s+d)continue;if(i0<0)i0=i;i1=i;n++;const hr=(st.heartrate||[])[i];if(hr>30){h+=hr;hn++}w+=(st.watts||[])[i]||0;
+    const dt=i>0?Math.min(5,t[i]-t[i-1]):1;if((V[i]||0)>.8){mv+=dt;vs+=(V[i]||0)*dt}}
+  if(!n)return "—";const dist=D&&i1>i0?D[i1]-D[i0]:vs,pace=mv>0&&dist>0?dist/mv:0;
+  return (sp==="velo"?Math.round(w/n)+" W":pace>0?paceKm(pace*3.6)+"/km":"—")+(hn?" · "+Math.round(h/hn)+" bpm":"")+(sp!=="velo"&&mv&&d-mv>20?` <span class="muted">(${hms(d-mv)} d'arrêt exclues)</span>`:"")}
 function blkChart(f){const t=f.st.time||[],x=f.sp==="velo"?(f.st.watts||[]):(f.st.velocity_smooth||[]);if(!t.length)return"";const T=t[t.length-1]||1,W=340,H=90,step=Math.max(1,Math.floor(t.length/170));
   const pts=[];for(let i=0;i<t.length;i+=step){const seg=x.slice(Math.max(0,i-30),i+30).filter(v=>v>(f.sp==="velo"?0:.8));pts.push([t[i],seg.length?seg.reduce((p,q)=>p+q,0)/seg.length:null])}
   const vals=pts.map(p=>p[1]).filter(v=>v!=null).sort((p,q)=>p-q),lo=vals[Math.floor(vals.length*.03)]||0,hi=vals[Math.floor(vals.length*.98)]||1;

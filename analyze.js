@@ -15,10 +15,10 @@
 
   // Rééchantillonne à 1 Hz (les fichiers peuvent avoir des trous).
   function resample(st) {
-    const t = st.time || st.hr.map((_, i) => i), T = Math.round(t[t.length - 1]) + 1, out = { hr: new Array(T), val: new Array(T) };
+    const t = st.time || st.hr.map((_, i) => i), T = Math.round(t[t.length - 1]) + 1, out = { hr: new Array(T), val: new Array(T), dist: st.distance ? new Array(T) : null };
     const val = st.watts || st.speed || [];
     let j = 0;
-    for (let s = 0; s < T; s++) { while (j < t.length - 1 && t[j + 1] <= s) j++; out.hr[s] = st.hr ? st.hr[j] : null; out.val[s] = val[j] != null ? val[j] : 0; }
+    for (let s = 0; s < T; s++) { while (j < t.length - 1 && t[j + 1] <= s) j++; out.hr[s] = st.hr ? st.hr[j] : null; out.val[s] = val[j] != null ? val[j] : 0; if (out.dist) out.dist[s] = st.distance[j] != null ? st.distance[j] : (s ? out.dist[s - 1] : 0); }
     return out;
   }
   // FC nettoyée : un point qui s'écarte de plus de 10 bpm de la médiane sur 15 s est remplacé par cette médiane (pics de capteur).
@@ -53,6 +53,8 @@
   function analyze(plan, st, prof) {
     const R = prof.fcmax - prof.fcrest, z1 = Math.round(prof.fcrest + 0.6 * R);
     const r = resample(st), hr = cleanHR(r.hr), val = r.val, isBike = plan.sport === "velo";
+    // allure d'un passage = distance parcourue / temps en mouvement (comme Strava), plus juste que la moyenne de la vitesse lissée
+    const spd = (x, y, ix) => { if (!isBike && r.dist && ix.length >= 30) { const d = r.dist[Math.min(y, r.dist.length) - 1] - r.dist[x]; if (d > 0) return d / ix.length; } return mean(ix.map(i => val[i])); };
     const fmtV = v => isBike ? Math.round(v) + " W" : pace(v);
     const res = { reps: [], recs: [], sum: {}, verdict: "ok", comment: "" };
     if (!val.some(v => v > 0)) {
@@ -85,11 +87,11 @@
       if (tStart != null) { const baseV = med(val.slice(a, Math.floor(val.length * .55))), v60 = i => { const w = val.slice(Math.max(0, i - 59), i + 1).filter(v => v > .5); return w.length >= 20 ? mean(w) : null; };
         let last = null; for (let i = tStart; i < val.length; i++) { const v = v60(i); if (v != null && v >= baseV * 1.06) last = i; else if (last != null && i - last > 75) break; }
         if (last != null && last - tStart >= 300) tEnd = Math.min(val.length, last + 1); }
-      if (tStart != null) { const ix = moveIdx(tStart, tEnd); if (ix.length >= 300) { tempo = { s: tStart, dur: ix.length, v: mean(ix.map(i => val[i])), hr: mean(ix.map(i => hr[i]).filter(h => h > 30)), cool: Math.round(moveIdx(tEnd, val.length).length / 60) }; b = tStart; } }
+      if (tStart != null) { const ix = moveIdx(tStart, tEnd); if (ix.length >= 300) { tempo = { s: tStart, dur: ix.length, v: spd(tStart, tEnd, ix), hr: mean(ix.map(i => hr[i]).filter(h => h > 30)), cool: Math.round(moveIdx(tEnd, val.length).length / 60) }; b = tStart; } }
       // un tour de montre en fin de séance nettement plus rapide que l'endurance = le tempo, tel que l'athlète l'a découpé
       if (st.laps && st.laps.length) { const baseV = med(val.slice(a, Math.floor(val.length * .55))), L = st.laps.filter(l => l[1] - l[0] >= (st.forced ? 60 : 300));
         const lt = L.length ? L[L.length - 1] : null;
-        if (lt && (st.forced || (lt[0] > a + 1200 && val.length - lt[1] <= 240))) { const ix = moveIdx(lt[0], Math.min(lt[1], val.length)), v = mean(ix.map(i => val[i]));
+        if (lt && (st.forced || (lt[0] > a + 1200 && val.length - lt[1] <= 240))) { const ix = moveIdx(lt[0], Math.min(lt[1], val.length)), v = spd(lt[0], Math.min(lt[1], val.length), ix);
           if (ix.length >= (st.forced ? 60 : 300) && (st.forced || v >= baseV * 1.06)) { tempo = { s: lt[0], dur: ix.length, v, hr: mean(ix.map(i => hr[i]).filter(h => h > 30)), cool: Math.round(moveIdx(lt[1], val.length).length / 60), lap: 1 }; b = lt[0]; } } }
       const m = a + ((b - a) >> 1), ef = (x, y) => mean(val.slice(x, y).filter(v => v > 0)) / mean(hr.slice(x, y).filter(h => h > 30));
       const d = (ef(a, m) / ef(m, b) - 1) * 100;
@@ -130,7 +132,7 @@
       const seg = val.slice(s[0], s[1]), h = hr.slice(s[0] + 60, s[1]).filter(x => x > 30);   // FC hors 1re minute (temps de réponse)
       // vélo en extérieur : puissance normalisée (moyenne glissante 30 s à la puissance 4), qui compte l'effort réel malgré les descentes en roue libre
       const np = a => { if (a.length < 60) return mean(a); const r = []; let acc = 0; for (let k = 0; k < a.length; k++) { acc += a[k]; if (k >= 30) acc -= a[k - 30]; if (k >= 29) r.push(Math.pow(acc / 30, 4)); } return Math.pow(mean(r), .25); };
-      const avgV = isBike && prof.outdoor ? np(seg) : mean(seg), third = Math.max(30, Math.floor((s[1] - s[0] - 60) / 3));
+      const avgV = isBike && prof.outdoor ? np(seg) : (!isBike && r.dist) ? spd(s[0], s[1], (() => { const q = []; for (let i = s[0]; i < s[1]; i++) if (val[i] > .5) q.push(i); return q; })()) : mean(seg), third = Math.max(30, Math.floor((s[1] - s[0] - 60) / 3));
       const hStart = mean(hr.slice(s[0] + 60, s[0] + 60 + third).filter(x => x > 30)), hEnd = mean(hr.slice(s[1] - third, s[1]).filter(x => x > 30));
       const pw = st.power ? mean(st.power.slice(s[0], s[1]).filter(x => x > 0)) : null;
       res.reps.push({ i: i + 1, s: s[0], dur: s[1] - s[0], v: avgV, pct: avgV / plan.target * 100, hr: mean(h), hrEnd: hEnd, intra: hEnd - hStart, pw });
