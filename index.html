@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.36"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.37"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2502,7 +2502,15 @@ function hrExpect(x){if(!x||!x.reps||!["velo","course"].includes(x.sport))return
   return rr.map(r=>{const ex=m.f(r.x,r.i)-(r.z2?0:lowC)+(r.z2?0:DURC(r.dur))+longCtx;return {exp:ex,d:r.hr-ex,z2:r.z2}})}
 // « Incroyable » : séance déjà Excellente ET chaque bloc de travail ≥ 3 bpm sous l'attendu, moyenne ≥ 5 bpm sous l'attendu
 function isIncredible(x,grade){if(grade!=="Excellente")return false;const e=hrExpect(x);if(!e)return false;const w=e.filter(r=>!r.z2);if(!w.length)return false;
-  return w.every(r=>r.d<=-3)&&w.reduce((t,r)=>t+r.d,0)/w.length<=-5}
+  if(w.every(r=>r.d<=-3)&&w.reduce((t,r)=>t+r.d,0)/w.length<=-4)return true;
+  // ou : record sur la même séance — plus de puissance (ou d'allure), au moins autant de temps de travail, et un cœur plus bas que la dernière fois
+  return !!recordVsLast(x)}
+function recordVsLast(x){const all=Object.values(ANA),cur=all.find(v=>v&&v.date===x.date&&v.sport===x.sport&&v.reps&&v.reps.length);if(!cur||!cur.title)return null;
+  const lim=dkey(new Date(new Date(x.date+"T00:00:00").getTime()-28*864e5)),prev=all.filter(v=>v&&v.sport===x.sport&&v.title===cur.title&&v.date<x.date&&v.date>=lim&&v.reps&&v.reps.length).sort((p,q)=>p.date<q.date?1:-1)[0];if(!prev)return null;
+  const agg=v=>{const r=v.reps.filter(q=>q[0]>60&&q[2]>60&&!/^(Z2|Tempo)$/.test(q[4]||""));const T=r.reduce((t,q)=>t+q[0],0);return T?{T,p:r.reduce((t,q)=>t+q[1]*q[0],0)/T,hr:r.reduce((t,q)=>t+q[2]*q[0],0)/T}:null};
+  const a=agg(cur),b=agg(prev);if(!a||!b)return null;
+  const nW=cur.reps.filter(q=>q[0]>60&&!/^(Z2|Tempo)$/.test(q[4]||"")).length;
+  return nW>=2&&a.p>=b.p*1.01&&a.T>=b.T*.95&&a.hr<=b.hr-2?{prev:prev.date,dp:a.p-b.p,dh:a.hr-b.hr}:null}
 /* Dérive « marquée » jugée contre la FC attendue : sur 4 blocs ou plus, la FC monte naturellement d'un bloc à l'autre.
    Si chaque bloc reste sous (ou à) la FC que ton modèle prévoit, ce n'est pas un signal d'alerte. */
 function hrAdjust(x){
