@@ -87,10 +87,10 @@
         if (last != null && last - tStart >= 300) tEnd = Math.min(val.length, last + 1); }
       if (tStart != null) { const ix = moveIdx(tStart, tEnd); if (ix.length >= 300) { tempo = { s: tStart, dur: ix.length, v: mean(ix.map(i => val[i])), hr: mean(ix.map(i => hr[i]).filter(h => h > 30)), cool: Math.round(moveIdx(tEnd, val.length).length / 60) }; b = tStart; } }
       // un tour de montre en fin de séance nettement plus rapide que l'endurance = le tempo, tel que l'athlète l'a découpé
-      if (st.laps && st.laps.length) { const baseV = med(val.slice(a, Math.floor(val.length * .55))), L = st.laps.filter(l => l[1] - l[0] >= 300);
+      if (st.laps && st.laps.length) { const baseV = med(val.slice(a, Math.floor(val.length * .55))), L = st.laps.filter(l => l[1] - l[0] >= (st.forced ? 60 : 300));
         const lt = L.length ? L[L.length - 1] : null;
-        if (lt && lt[0] > a + 1200 && val.length - lt[1] <= 240) { const ix = moveIdx(lt[0], Math.min(lt[1], val.length)), v = mean(ix.map(i => val[i]));
-          if (ix.length >= 300 && v >= baseV * 1.06) { tempo = { s: lt[0], dur: ix.length, v, hr: mean(ix.map(i => hr[i]).filter(h => h > 30)), cool: Math.round(moveIdx(lt[1], val.length).length / 60), lap: 1 }; b = lt[0]; } } }
+        if (lt && (st.forced || (lt[0] > a + 1200 && val.length - lt[1] <= 240))) { const ix = moveIdx(lt[0], Math.min(lt[1], val.length)), v = mean(ix.map(i => val[i]));
+          if (ix.length >= (st.forced ? 60 : 300) && (st.forced || v >= baseV * 1.06)) { tempo = { s: lt[0], dur: ix.length, v, hr: mean(ix.map(i => hr[i]).filter(h => h > 30)), cool: Math.round(moveIdx(lt[1], val.length).length / 60), lap: 1 }; b = lt[0]; } } }
       const m = a + ((b - a) >> 1), ef = (x, y) => mean(val.slice(x, y).filter(v => v > 0)) / mean(hr.slice(x, y).filter(h => h > 30));
       const d = (ef(a, m) / ef(m, b) - 1) * 100;
       const zi = moveIdx(0, b);
@@ -98,7 +98,7 @@
       res.verdict = d <= 5 ? "ok" : "warn";
       const dTxt = `dérive cardiaque ${d.toFixed(1).replace(".", ",")} % (${d <= 3 ? "très stable" : d <= 5 ? "correcte" : "marquée : chaleur, hydratation ou fatigue"})`;
       if (tempo) {
-        res.reps = [{ dur: zi.length, v: res.sum.avgV, hr: res.sum.avgHR, label: "Z2" }, { dur: tempo.dur, v: tempo.v, hr: tempo.hr, label: "Tempo" }];
+        res.reps = [{ dur: zi.length, v: res.sum.avgV, hr: res.sum.avgHR, label: "Z2" }, { s: tempo.s, dur: tempo.dur, v: tempo.v, hr: tempo.hr, label: "Tempo" }];
         res.comment = `Z2 : ${fmtV(res.sum.avgV)} pour ${Math.round(res.sum.avgHR)} bpm · ${dTxt} · tempo final ${Math.round(tempo.dur / 60)}' à ${fmtV(tempo.v)}, ${Math.round(tempo.hr)} bpm${tempo.cool >= 2 ? ` · puis ${tempo.cool}' de retour au calme` : ""}.`;
       } else res.comment = `${fmtV(res.sum.avgV)} pour ${Math.round(res.sum.avgHR)} bpm de moyenne · ${dTxt}.`;
       return res;
@@ -115,6 +115,8 @@
         .forEach(l => { if (reps.length < plan.n && !reps.some(r => ov(r, l) > (l[1] - l[0]) * 0.3)) { reps.push([l[0], l[1]]); } });
       reps.sort((x, y) => x[0] - y[0]);
     }
+    // blocs corrigés à la main par l'athlète : ils font foi
+    if (st.forced && st.laps && st.laps.length) reps = st.laps.map(l => [Math.max(0, l[0]), Math.min(l[1], val.length)]).filter(l => l[1] - l[0] >= 30);
     // tours de la montre qui correspondent au format prévu : ils priment sur un bloc détecté plus court (allure qui chute
     // dans un virage, à un feu…) — le tour appuyé par l'athlète dit où le bloc commence et finit vraiment
     if (st.laps && st.laps.length && reps.length) {
@@ -131,7 +133,7 @@
       const avgV = isBike && prof.outdoor ? np(seg) : mean(seg), third = Math.max(30, Math.floor((s[1] - s[0] - 60) / 3));
       const hStart = mean(hr.slice(s[0] + 60, s[0] + 60 + third).filter(x => x > 30)), hEnd = mean(hr.slice(s[1] - third, s[1]).filter(x => x > 30));
       const pw = st.power ? mean(st.power.slice(s[0], s[1]).filter(x => x > 0)) : null;
-      res.reps.push({ i: i + 1, dur: s[1] - s[0], v: avgV, pct: avgV / plan.target * 100, hr: mean(h), hrEnd: hEnd, intra: hEnd - hStart, pw });
+      res.reps.push({ i: i + 1, s: s[0], dur: s[1] - s[0], v: avgV, pct: avgV / plan.target * 100, hr: mean(h), hrEnd: hEnd, intra: hEnd - hStart, pw });
       const next = reps[i + 1] ? reps[i + 1][0] : Math.min(val.length, s[1] + (plan.recSec || 300));
       if (reps[i + 1] || plan.recSec) {
         const peak = Math.max(...hr.slice(Math.max(0, s[1] - 10), Math.min(hr.length, s[1] + 15)).filter(x => x > 30));
