@@ -931,6 +931,7 @@ document.addEventListener("click",ev=>{
     case"bikeset":{const [i,b]=v.split("|");BIKE[i]=b;lsSet("ironmax.bike",BIKE);recompute();feelPopup(i,false);render();break}
     case"sfadd":UI.sf.laps.push({d:100,t:120,hr:0,role:"autre"});swimFixDraw();break;
     case"sfn":swimFixN(+v);break;
+    case"sfmed":swimFixMed();break;
     case"sfopen":UI.sf.open=!UI.sf.open;swimFixDraw();break;
     case"sfsave":swimFixSave(false);break;
     case"sfclear":swimFixSave(true);break;
@@ -1309,7 +1310,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.26"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.27"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1566,7 +1567,10 @@ function swimFixDraw(){const f=UI.sf;const tot=f.laps.reduce((t,l)=>t+(+l.d||0),
     <span>×</span><input class="inp" style="width:60px;padding:4px" inputmode="numeric" data-sf="md" value="${md}"> m</div>
     <div class="muted" style="font-size:12.5px;margin-top:6px">${M.length} × ${md} m = ${(M.length*md).toLocaleString("fr-FR")} m · moyenne ${avgT?toMMSS(avgT/(md/100)):"—"}/100 m</div>
     <button class="btn" style="margin-top:6px;font-size:12px;padding:5px 10px" data-act="sfopen">${f.open?"Masquer":"Voir / corriger"} les temps de chaque répétition</button>
-    ${f.open?`<table class="rt" style="margin-top:6px">${M.map((l,k)=>`<tr><td>${k+1}</td><td><input class="inp" style="width:54px;padding:4px" data-sf="t" data-i="${l.i}" value="${toMMSS(l.t)}"></td><td>${toMMSS(l.t/(l.d/100))}/100</td><td>${l.hr||""}</td></tr>`).join("")}</table>`:""}</div>
+    ${(()=>{const med=M.map(l=>l.t).sort((p,q)=>p-q)[Math.floor(M.length/2)]||0,odd=M.filter(l=>M.length>=4&&Math.abs(l.t-med)>=Math.max(5,med*.05));
+      return odd.length?`<div class="hint" style="margin-top:6px;color:#F5A524">⚠️ ${odd.length>1?odd.length+" répétitions s'écartent":"Répétition n°"+(M.indexOf(odd[0])+1)+" s'écarte"} des autres (${odd.map(l=>toMMSS(l.t)).join(", ")} contre ~${toMMSS(med)}) : souvent un appui en retard ou en avance sur la montre.
+        <button class="btn" style="margin-top:6px;font-size:12px;padding:5px 10px" data-act="sfmed">Les ramener à ${toMMSS(med)}</button> <span class="muted" style="font-size:11.5px">(à ne faire que si tu as vraiment nagé à ton allure)</span></div>`:""})()}
+    ${f.open?`<table class="rt" style="margin-top:6px">${M.map((l,k)=>{const med=M.map(q=>q.t).sort((p,q)=>p-q)[Math.floor(M.length/2)]||0,o=M.length>=4&&Math.abs(l.t-med)>=Math.max(5,med*.05);return `<tr${o?' style="background:rgba(245,165,36,.12)"':""}><td>${k+1}</td><td><input class="inp" style="width:54px;padding:4px" data-sf="t" data-i="${l.i}" value="${toMMSS(l.t)}"></td><td>${toMMSS(l.t/(l.d/100))}/100</td><td>${l.hr||""}</td></tr>`}).join("")}</table>`:""}</div>
   <table class="rt">${after.map(([l,i])=>row(l,i)).join("")}</table>
   <div class="row" style="margin-top:8px;justify-content:space-between;align-items:center"><button class="btn" data-act="sfadd">＋ Partie</button><span><b>${tot.toLocaleString("fr-FR")} m</b> <span class="muted">(montre : ${Math.round(f.watch||0)} m)</span></span></div>
   <div class="row" style="margin-top:12px"><button class="btn" style="flex:1" data-act="sfclear">Revenir à la montre</button><button class="btn" style="flex:2;background:var(--acc);color:#fff" data-act="sfsave">Enregistrer</button></div>`;
@@ -1575,6 +1579,8 @@ function swimFixDraw(){const f=UI.sf;const tot=f.laps.reduce((t,l)=>t+(+l.d||0),
     if(k==="md"){const v=Math.max(25,parseInt(el.value)||100);f.laps.forEach(l=>{if(l.role==="main")l.d=v});swimFixDraw();return}
     const l=f.laps[+el.dataset.i];if(k==="r")l.role=el.value;else if(k==="d")l.d=Math.max(0,parseInt(el.value)||0);else{const v=mmss(el.value);if(v>0)l.t=v}swimFixDraw()}));
 }
+function swimFixMed(){const f=UI.sf,M=f.laps.filter(l=>l.role==="main"),med=M.map(l=>l.t).sort((p,q)=>p-q)[Math.floor(M.length/2)];
+  M.forEach(l=>{if(Math.abs(l.t-med)>=Math.max(5,med*.05)){l.t=med;l.est=1}});swimFixDraw()}
 function swimFixN(dn){const f=UI.sf,M=f.laps.filter(l=>l.role==="main");
   if(dn>0){const ref=M.length?M:[{d:100,t:120}],t=Math.round(ref.reduce((u,l)=>u+l.t,0)/ref.length),last=f.laps.map(l=>l.role).lastIndexOf("main");f.laps.splice(last+1,0,{d:ref[0].d,t,hr:0,role:"main",est:1})}
   else if(M.length){const last=f.laps.map(l=>l.role).lastIndexOf("main");f.laps.splice(last,1)}swimFixDraw()}
