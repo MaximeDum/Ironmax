@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.37"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.38"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2498,7 +2498,7 @@ function hrExpect(x){if(!x||!x.reps||!["velo","course"].includes(x.sport))return
   // pédalage en force (65–70 rpm) : à puissance égale la FC tourne ~6 bpm plus bas qu'à cadence normale → attendu abaissé d'autant
   const lowC=x.sport==="velo"&&/endurance de force|\b6[0-9]\s*[-–]\s*[67][0-9]\s*rpm/i.test((x.title||"")+" "+(x.name||""))?6:0;
   // blocs insérés dans une sortie longue (≥ 45' de Z2 dans la séance) : le cœur part d'une base déjà montée → +3 bpm
-  const rr=repRows(x.sport,x.reps),longCtx=rr.some(r=>r.z2&&r.dur>=2700)?3:0;
+  const rr=repRows(x.sport,x.reps),longCtx=rr.some(r=>r.z2&&r.dur>=2700)?3:rr.some(r=>r.z2&&r.dur>=1800)?2:0;   // blocs après ≥ 30' de Z2 : base cardiaque déjà montée
   return rr.map(r=>{const ex=m.f(r.x,r.i)-(r.z2?0:lowC)+(r.z2?0:DURC(r.dur))+longCtx;return {exp:ex,d:r.hr-ex,z2:r.z2}})}
 // « Incroyable » : séance déjà Excellente ET chaque bloc de travail ≥ 3 bpm sous l'attendu, moyenne ≥ 5 bpm sous l'attendu
 function isIncredible(x,grade){if(grade!=="Excellente")return false;const e=hrExpect(x);if(!e)return false;const w=e.filter(r=>!r.z2);if(!w.length)return false;
@@ -2523,7 +2523,9 @@ function hrAdjust(x){
   const avg=w.reduce((t,r)=>t+r.d,0)/w.length,top=avg<=-3&&w.every(r=>r.d<=0.5);
   const c=x.comment.replace("dérive marquée","montée normale d'un bloc à l'autre").replace(m[0],top?`FC sous la FC attendue à chaque bloc (${String(Math.round(avg)).replace("-","−")} bpm en moyenne) : la dérive est celle prévue par ton modèle, pas de la fatigue. Très bonne séance.`:`FC dans la FC attendue à chaque bloc : la dérive est normale sur cette durée. Séance maîtrisée.`);
   return Object.assign({},x,{comment:c,verdict:top?"up":"ok"})}
-function gradeOf(x){const g=x.grade||(x.verdict==="just"?"Justifiée":x.verdict==="warn"?"Moyenne":x.verdict==="up"?"Excellente":"Bonne");return isIncredible(x,g)?"Incroyable":g}
+function hrAbove(x){try{const e=hrExpect(x),w=e&&e.filter(r=>!r.z2);if(!w||!w.length)return 0;return w.reduce((t,r)=>t+r.d,0)/w.length}catch(e){return 0}}
+// Excellente = cible tenue avec de la marge… et un cœur pas au-dessus de l'attendu (> +2 bpm en moyenne sur les blocs → Bonne)
+function gradeOf(x){let g=x.grade||(x.verdict==="just"?"Justifiée":x.verdict==="warn"?"Moyenne":x.verdict==="up"?"Excellente":"Bonne");if(g==="Excellente"&&!x.grade&&x.sport!=="nat"&&hrAbove(x)>2.5)g="Bonne";return isIncredible(x,g)?"Incroyable":g}
 function repTable(x){if(x.reps)x=Object.assign({},x,{reps:x.reps.filter(r=>r&&r[0]>0&&r[1]>0)});if(!x.reps||!x.reps.length)return"";const nat=x.sport==="nat",bike=x.sport==="velo",rc=!nat&&x.recs&&x.recs.length;
   const E0=hrExpect(x),okRows=x.reps.filter(r=>r[2]>60&&r[1]>0),E=E0&&E0.length===okRows.length?E0:null;let ei=0;
   const expCell=r=>{if(!E)return"";if(!(r[2]>60&&r[1]>0))return"<td></td>";const e=E[ei++],d=Math.round(e.d);return `<td>${Math.round(e.exp)} <span class="${d<=-3?"hrg":d>=3?"hrb":"muted"}">${d>0?"+":d<0?"−":"±"}${Math.abs(d)}</span></td>`};
