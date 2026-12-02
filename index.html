@@ -771,7 +771,7 @@ function vSuivi(){
   let b="";
   if(UI.sub==="bilan")b=vBilan();
   else if(UI.sub==="charge")b=tip+an("charge")+`<div class="dc"><div class="dl">Volume par semaine<small>12 dernières semaines · trait pointillé = prévu</small></div>${volChart()}</div><div class="dc"><div class="dl">Charge de fond et charge récente</div>${loadChart()}</div>`+an("intens")+an("weeks");
-  else if(UI.sub==="progres")b=tip+an("ef")+an("run")+an("drift")+an("swim")+vWkg();
+  else if(UI.sub==="progres")b=tip+an("ef")+an("same")+an("run")+an("drift")+an("swim")+vWkg();
   else if(UI.sub==="recup")b=tip+an("recup")+an("sleep");
   else if(UI.sub==="objectifs")b=vReady();
   else b=vSuiviMob();
@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.43"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.44"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2773,7 +2773,7 @@ const frn1=v=>String(Math.round(v*10)/10).replace(".",",");
 let AN_CUR=null,AN_BIG=false,AN_RANGE=90;
 const RG=d=>AN_BIG?AN_RANGE:d;
 const RANGES=[[14,"2 sem."],[30,"1 mois"],[90,"3 mois"],[182,"6 mois"],[365,"1 an"]];
-const AN_BUILD={charge:()=>anLoadStatus(),intens:()=>anIntensity(),weeks:()=>anEasyWeeks(),ef:()=>anBikeEF(),run:()=>anRun140(),drift:()=>anDrift(),recup:()=>anRecovery(),sleep:()=>anSleep(),swim:()=>anSwim()};
+const AN_BUILD={charge:()=>anLoadStatus(),intens:()=>anIntensity(),weeks:()=>anEasyWeeks(),ef:()=>anBikeEF(),same:()=>anBikeSame(),run:()=>anRun140(),drift:()=>anDrift(),recup:()=>anRecovery(),sleep:()=>anSleep(),swim:()=>anSwim()};
 function an(id){AN_CUR=id;const h=AN_BUILD[id]();AN_CUR=null;return h}
 /* ============ « Où tu en es vs le plan » : une page détail par ligne ============ */
 function nextPlanned(ids,days){if(!PLAN)return null;const t=today(),end=addDays(t,days||21);let out=null;
@@ -3121,6 +3121,22 @@ function anBikeEF(){
     trendChart(pts,{fmt:v=>v.toFixed(2).replace(".",","),roll:4,c:"#4EA8FF"})+`<div class="legend2"><span><i style="background:#4EA8FF"></i>Zwift</span><span><i style="background:#9DD1FF"></i>Extérieur (capteur)</span><span><i style="background:none;border:2px solid #8A93A1"></i>Extérieur, puissance estimée</span><span><i style="background:var(--txt);height:2px"></i>Tendance (toutes les sorties)</span></div>`,read);
 }
 
+/* --- 2b. Vélo : même séance, même cœur ? (W/bpm comparé seulement entre séances du même type) --- */
+function anBikeSame(){
+  const W=a=>a.average_watts||a.icu_average_watts;
+  const fam=[{n:"Sweet spot",re:/sweet spot/i,c:"#F5A524"},{n:"Z2 + tempo",re:/z[12][^a-z]*\+|z2.*tempo|tempo.*z2/i,c:"#4EA8FF"}];
+  const all=anActs(RG(84)).filter(a=>a.sp==="velo"&&!a.west&&W(a)&&a.average_heartrate>90&&(a.moving_time||0)>=1800).sort((x,y)=>x.date<y.date?-1:1);
+  let body="",reads=[];
+  fam.forEach(f=>{const L=all.filter(a=>f.re.test(a.name||"")&&!(f.n!=="Sweet spot"&&/sweet spot/i.test(a.name||"")));if(L.length<2)return;
+    const pts=L.map(a=>({d:a.date,v:W(a)/a.average_heartrate,c:f.c,tip:`${fdate(a.date)} · ${a.name} : ${Math.round(W(a))} W pour ${Math.round(a.average_heartrate)} bpm → ${frn((W(a)/a.average_heartrate).toFixed(2))} W/bpm`}));
+    const n=Math.min(3,pts.length>>1)||1,first=mean(pts.slice(0,n).map(p=>p.v)),last=mean(pts.slice(-n).map(p=>p.v)),ch=(last/first-1)*100;
+    const last1=L[L.length-1],ref=L.slice(0,n),wR=mean(ref.map(W)),hR=mean(ref.map(a=>a.average_heartrate));
+    reads.push(`<b>${f.n}</b> : ${frn(first.toFixed(2))} → ${frn(last.toFixed(2))} W/bpm (${ch>=0?"+":"−"}${frn1(Math.abs(ch))} %) — dernière ${Math.round(W(last1))} W à ${Math.round(last1.average_heartrate)} bpm, début ${Math.round(wR)} W à ${Math.round(hR)} bpm`);
+    body+=`<div class="muted" style="font-size:12px;margin-top:8px"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${f.c};margin-right:5px"></i>${f.n} · ${L.length} séances</div>`+trendChart(pts,{fmt:v=>v.toFixed(2).replace(".",","),roll:3,c:f.c,h:110})});
+  if(!body)return anCard("Vélo · même séance, même cœur ?","W/bpm comparé seulement entre séances du même type","",anEmpty("Il faut au moins 2 séances du même type."));
+  return anCard("Vélo · même séance, même cœur ?","W/bpm comparé seulement entre séances du même type (12 semaines)","",body,reads.join("<br>")+`<br><span class="muted">Plus haut = plus de watts pour le même cœur. La durée et la part de blocs varient un peu d'une séance à l'autre.</span>`);
+}
+
 /* --- 3. Course : allure ramenée à 140 bpm --- */
 function anRun140(){
   const R=140,itv=a=>/\d\s*[x×]\s*[\d(]/i.test(a.name||"")||(ANA[a.id]&&ANA[a.id].reps&&ANA[a.id].reps.length>1)||/vma|seuil|fraction|tri|man ·|kiné|enchaîn|brick|tapis/i.test(a.name||"");
@@ -3234,7 +3250,7 @@ function anLoadStatus(){
   return anCard("Statut de charge","charge des 7 derniers jours ÷ charge des 28 derniers jours · toutes séances",key,o+bar,`${z[2]} : ${z[4]}`);
 }
 function vAnalyse(){
-  return `<h2>Analyse</h2><div class="muted" style="font-size:12.5px;margin:-4px 2px 8px">Touche un point ou une barre pour voir le détail.</div>`+anLoadStatus()+anIntensity()+anEasyWeeks()+anBikeEF()+anRun140()+anDrift()+anRecovery()+anSleep()+anSwim();
+  return `<h2>Analyse</h2><div class="muted" style="font-size:12.5px;margin:-4px 2px 8px">Touche un point ou une barre pour voir le détail.</div>`+anLoadStatus()+anIntensity()+anEasyWeeks()+anBikeEF()+an("same")+anRun140()+anDrift()+anRecovery()+anSleep()+anSwim();
 }
 /* --- Poids & W/kg --- */
 function weightSeries(){const B=DATA&&DATA.base;const pts=((B&&B.weight)||[]).map(x=>({d:x.date,kg:x.kg}));INH.filter(h=>h.k==="weight").forEach(h=>pts.push({d:h.d,kg:+h.v}));((LIVE&&LIVE.weights)||[]).forEach(x=>pts.push({d:x.date,kg:x.kg}));const m={};pts.forEach(p=>m[p.d]=p.kg);return Object.keys(m).sort().map(d=>({d,kg:m[d]}))}
