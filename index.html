@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.44"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.45"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -3103,22 +3103,24 @@ function trendChart(pts,o){
 }
 const slope=pts=>{if(pts.length<4)return null;const xs=pts.map(p=>new Date(p.d)/864e5),ys=pts.map(p=>p.v),mx=mean(xs),my=mean(ys);let n=0,d=0;xs.forEach((x,i)=>{n+=(x-mx)*(ys[i]-my);d+=(x-mx)*(x-mx)});return d?n/d:0};
 
+// FC à la ceinture cardiaque depuis cette date ; avant, capteur au poignet (décroche) → séances vélo affichées mais hors tendance
+const HR_STRAP="2026-11-01";
 /* --- 2. Vélo : efficacité aérobie (puissance normalisée / FC) --- */
 function anBikeEF(){
   const W=a=>a.average_watts||a.icu_average_watts||a.icu_weighted_avg_watts||a.estW;
-  const all=anActs(RG(84)).filter(a=>a.sp==="velo"&&(a.moving_time||0)>=1800&&W(a)&&a.average_heartrate>90).sort((x,y)=>x.date<y.date?-1:1);
+  const all=anActs(RG(84)).filter(a=>a.sp==="velo"&&(a.moving_time||0)>=1800&&W(a)&&a.average_heartrate>90&&!/vo2/i.test(a.name||"")).sort((x,y)=>x.date<y.date?-1:1);   // VO2max : FC sous-estimée au poignet, hors graphe
   // W/bpm brut = puissance ÷ FC : il monte avec l'intensité (la FC a une base au repos) et baisse sur les sorties longues (dérive).
   // On ramène donc chaque séance analysée à une sortie Z2 type (70 % FTP) : FC attendue à 70 % + l'écart de ses blocs à leur FC attendue.
   const pool=repPool("velo"),eff=a=>{const reps=pool[a.date],m=reps&&hrModel("velo",a.date),e=m&&hrExpect({sport:"velo",date:a.date,reps,title:a.name,name:a.name});if(!e||!e.length)return null;
     const rr=reps.filter(r=>r[2]>60&&r[1]>0);let T=0,S=0;e.forEach((q,i)=>{const t=rr[i]?rr[i][0]:60;T+=t;S+=q.d*t});const res=S/T;return {v:.7*INP.ftp/(m.f(.7,0)+res),res}};
-  const pts=all.map(a=>{const est=!!a.west,tr=!/vo2|test/i.test(a.name||""),cf=eff(a),raw=W(a)/a.average_heartrate;
-    return {d:a.date,v:cf?cf.v:raw,fixed:!!cf,tr,est,hollow:est||!cf,c:est?"#8A93A1":a.trainer?"#4EA8FF":"#9DD1FF",tip:`${fdate(a.date)} · ${a.name||"Vélo"} : ${est?"≈ ":""}${Math.round(W(a))} W${est?" (estimés, pas de capteur)":""} pour ${Math.round(a.average_heartrate)} bpm → ${frn(raw.toFixed(2))} W/bpm brut${cf?` · FC ${cf.res>0?"+":"−"}${frn1(Math.abs(cf.res))} bpm vs attendu → ${frn(cf.v.toFixed(2))} W/bpm ramené à une sortie Z2`:""}`}});
+  const pts=all.map(a=>{const est=!!a.west,wr=a.date<HR_STRAP,tr=!/vo2|test/i.test(a.name||"")&&!wr,cf=eff(a),raw=W(a)/a.average_heartrate;
+    return {d:a.date,v:cf?cf.v:raw,fixed:!!cf,tr,est,hollow:est||!cf||wr,c:est?"#8A93A1":a.trainer?"#4EA8FF":"#9DD1FF",tip:`${fdate(a.date)} · ${a.name||"Vélo"} : ${est?"≈ ":""}${Math.round(W(a))} W${est?" (estimés, pas de capteur)":""} pour ${Math.round(a.average_heartrate)} bpm → ${frn(raw.toFixed(2))} W/bpm brut${wr?" · FC au poignet (peu fiable), hors tendance":""}${cf?` · FC ${cf.res>0?"+":"−"}${frn1(Math.abs(cf.res))} bpm vs attendu → ${frn(cf.v.toFixed(2))} W/bpm ramené à une sortie Z2`:""}`}});
   const tp=pts.filter(p=>p.tr);
   if(tp.length<3)return anCard("Vélo · efficacité aérobie","watts produits par battement de cœur","",anEmpty("Il faut au moins 3 sorties de plus de 30 min avec puissance et FC."));
   const tn=tp.filter(p=>p.fixed),tq=tn.length>=3?tn:tp,rec=tq.filter(p=>p.d>=addDays(today(),-84)),sl=slope(rec.length>=4?rec:tq),last=wLevel(tq),ch=sl!=null?sl*42/last*100:0;
   const read=ch>2?`En hausse (+${frn1(ch)} % sur 6 semaines) : tu produis plus de watts pour le même effort cardiaque.`:ch<-2?`En baisse (${frn1(ch)} % sur 6 semaines) : fatigue, chaleur ou séances plus dures. À recouper avec ta récupération.`:`Stable sur 6 semaines. Ça bougera surtout avec le volume en Z2.`;
   return anCard("Vélo · efficacité aérobie","W/bpm ramenés à une sortie Z2 type : la FC de chaque séance comparée à l'attendu (type de séance, durée et rang des blocs compris)",anKey(frn(last.toFixed(2)),"W/bpm","5 dernières séances analysées"),
-    trendChart(pts,{fmt:v=>v.toFixed(2).replace(".",","),roll:4,c:"#4EA8FF"})+`<div class="legend2"><span><i style="background:#4EA8FF"></i>Zwift</span><span><i style="background:#9DD1FF"></i>Extérieur (capteur)</span><span><i style="background:none;border:2px solid #8A93A1"></i>Extérieur, puissance estimée</span><span><i style="background:var(--txt);height:2px"></i>Tendance (toutes les sorties)</span></div>`,read);
+    trendChart(pts,{fmt:v=>v.toFixed(2).replace(".",","),roll:4,c:"#4EA8FF"})+`<div class="legend2"><span><i style="background:#4EA8FF"></i>Zwift</span><span><i style="background:#9DD1FF"></i>Extérieur (capteur)</span><span><i style="background:none;border:2px solid #8A93A1"></i>Extérieur, puissance estimée</span><span><i style="background:var(--txt);height:2px"></i>Tendance (ceinture cardiaque)</span></div><div class="muted" style="font-size:11.5px;margin-top:4px">Avant le ${fdate(HR_STRAP)} : FC au poignet, points creux hors tendance.</div>`,read);
 }
 
 /* --- 2b. Vélo : même séance, même cœur ? (W/bpm comparé seulement entre séances du même type) --- */
@@ -3128,13 +3130,14 @@ function anBikeSame(){
   const all=anActs(RG(84)).filter(a=>a.sp==="velo"&&!a.west&&W(a)&&a.average_heartrate>90&&(a.moving_time||0)>=1800).sort((x,y)=>x.date<y.date?-1:1);
   let body="",reads=[];
   fam.forEach(f=>{const L=all.filter(a=>f.re.test(a.name||"")&&!(f.n!=="Sweet spot"&&/sweet spot/i.test(a.name||"")));if(L.length<2)return;
-    const pts=L.map(a=>({d:a.date,v:W(a)/a.average_heartrate,c:f.c,tip:`${fdate(a.date)} · ${a.name} : ${Math.round(W(a))} W pour ${Math.round(a.average_heartrate)} bpm → ${frn((W(a)/a.average_heartrate).toFixed(2))} W/bpm`}));
-    const n=Math.min(3,pts.length>>1)||1,first=mean(pts.slice(0,n).map(p=>p.v)),last=mean(pts.slice(-n).map(p=>p.v)),ch=(last/first-1)*100;
-    const last1=L[L.length-1],ref=L.slice(0,n),wR=mean(ref.map(W)),hR=mean(ref.map(a=>a.average_heartrate));
+    const pts=L.map(a=>{const wr=a.date<HR_STRAP;return {d:a.date,v:W(a)/a.average_heartrate,c:f.c,tr:!wr,hollow:wr,tip:`${fdate(a.date)} · ${a.name} : ${Math.round(W(a))} W pour ${Math.round(a.average_heartrate)} bpm → ${frn((W(a)/a.average_heartrate).toFixed(2))} W/bpm${wr?" · FC au poignet, hors comparaison":""}`}});
+    const G=pts.filter(p=>p.tr),LG=L.filter(a=>a.date>=HR_STRAP);if(G.length<2){body+=trendChart(pts,{fmt:v=>v.toFixed(2).replace(".",","),c:f.c,h:110});return}
+    const n=Math.min(2,G.length>>1)||1,first=mean(G.slice(0,n).map(p=>p.v)),last=mean(G.slice(-n).map(p=>p.v)),ch=(last/first-1)*100;
+    const last1=LG[LG.length-1],ref=LG.slice(0,n),wR=mean(ref.map(W)),hR=mean(ref.map(a=>a.average_heartrate));
     reads.push(`<b>${f.n}</b> : ${frn(first.toFixed(2))} → ${frn(last.toFixed(2))} W/bpm (${ch>=0?"+":"−"}${frn1(Math.abs(ch))} %) — dernière ${Math.round(W(last1))} W à ${Math.round(last1.average_heartrate)} bpm, début ${Math.round(wR)} W à ${Math.round(hR)} bpm`);
     body+=`<div class="muted" style="font-size:12px;margin-top:8px"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${f.c};margin-right:5px"></i>${f.n} · ${L.length} séances</div>`+trendChart(pts,{fmt:v=>v.toFixed(2).replace(".",","),roll:3,c:f.c,h:110})});
   if(!body)return anCard("Vélo · même séance, même cœur ?","W/bpm comparé seulement entre séances du même type","",anEmpty("Il faut au moins 2 séances du même type."));
-  return anCard("Vélo · même séance, même cœur ?","W/bpm comparé seulement entre séances du même type (12 semaines)","",body,reads.join("<br>")+`<br><span class="muted">Plus haut = plus de watts pour le même cœur. La durée et la part de blocs varient un peu d'une séance à l'autre.</span>`);
+  return anCard("Vélo · même séance, même cœur ?","W/bpm comparé seulement entre séances du même type (12 semaines)","",body,reads.join("<br>")+`<br><span class="muted">Plus haut = plus de watts pour le même cœur. Comparaison depuis la ceinture cardiaque (${fdate(HR_STRAP)}) ; points creux = FC au poignet.</span>`);
 }
 
 /* --- 3. Course : allure ramenée à 140 bpm --- */
