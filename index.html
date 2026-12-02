@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.38"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.39"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2480,7 +2480,7 @@ function repX(sport,r){if(sport==="velo")return r[1]/INP.ftp;if(sport==="course"
 const DURC=d=>d?0.2*(Math.max(5,Math.min(60,d/60))-15):0;
 function repRows(sport,reps){let k=0;return reps.filter(r=>r[2]>60&&r[1]>0).map(r=>{const z2=r[4]==="Z2";return {x:repX(sport,r),i:z2?k:k++,hr:r[2],z2,dur:r[0]}})}
 const HRM={};
-function hrModel(sport,exDate){const key=sport+"|"+exDate+"|"+(LIVE&&LIVE.ev)+"|"+INP.ftp;if(key in HRM)return HRM[key];
+function hrModel(sport,exDate){const key=sport+"|"+exDate+"|"+(LIVE&&LIVE.ev)+"|"+INP.ftp+"|"+(LIVE&&LIVE.p140)+"|"+Object.keys(ANA).length;   // l'échelle de la course dépend de l'allure à 140 bpm : elle doit faire partie de la cléif(key in HRM)return HRM[key];
   const pool=repPool(sport),pts=[];let ns=0;Object.keys(pool).forEach(d=>{if(d>=exDate)return;   // FC attendue = ce que tes séances PASSÉES prédisaient : une note ne change plus après coup
     const rr=repRows(sport,pool[d]);if(rr.length){ns++;rr.forEach(r=>pts.push(Object.assign({},r,{hr:r.hr-(r.z2?0:DURC(r.dur))})))}});
   let m=null;
