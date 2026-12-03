@@ -800,7 +800,7 @@ function vReglages(){
   <input class="inp wide" id="cfgK" placeholder="API key" value="${esc(CFG.key)}" type="password" autocapitalize="off" autocorrect="off">
   <div class="row" style="margin-top:10px"><button class="btn" style="flex:1;background:var(--acc);color:#fff" data-act="savecfg">Enregistrer et actualiser</button>${CFG.key?'<button class="btn red" data-act="delcfg">Effacer</button>':""}</div>
   <div class="row" style="margin-top:12px;align-items:center"><div style="flex:1;font-size:13.5px"><b>Séances vélo vers Zwift</b><div class="muted" style="font-size:12px">À chaque actualisation, Ironmax met les séances vélo de la semaine dans ton calendrier Intervals (et celles de la semaine suivante dès le samedi). Intervals les envoie à Zwift. Garde la même FTP dans Ironmax, Intervals et Zwift.</div></div><button class="btn${zwAuto()?"":" red"}" data-act="zwauto">${zwAuto()?"Auto ✓":"Désactivé"}</button></div></div>
-  <h2>Partage avec Claude (GitHub privé)</h2><div class="card"><div class="muted" style="font-size:13px">Après chaque actualisation et chaque ressenti, Ironmax écrit son état dans state.json, dans ton dépôt <b>privé</b>. Claude le lit pour se mettre à jour. La clé Intervals et ce jeton ne sont jamais envoyés.</div>
+  <h2>Partage avec Claude (GitHub privé)</h2><div class="card"><div class="muted" style="font-size:13px">Après chaque actualisation et chaque ressenti, Ironmax écrit son état dans state.json, dans ton dépôt <b>privé</b>, ainsi que les courbes allégées (toutes les 5 s) de tes séances récentes. Claude le lit pour se mettre à jour. La clé Intervals et ce jeton ne sont jamais envoyés.</div>
   <div class="set"><div><b>Dépôt</b><div class="muted" style="font-size:12px">propriétaire/nom</div></div><input class="inp" id="ghrepo" value="${esc(GH.repo)}" style="width:190px" autocapitalize="off"></div>
   <div class="set"><div><b>Jeton GitHub</b><div class="muted" style="font-size:12px">fine-grained, Contents : lecture/écriture sur ce dépôt seulement</div></div><input class="inp" id="ghtok" type="password" placeholder="${GH.token?"enregistré ✓ (coller pour remplacer)":"github_pat_…"}" value="" style="width:190px" autocapitalize="off"></div>
   <div class="row" style="margin-top:10px"><button class="btn" style="flex:1;background:var(--acc);color:#fff" data-act="ghsave">Enregistrer</button><button class="btn" style="flex:1" data-act="ghpush">${GHBUSY?"Envoi…":"Envoyer maintenant"}</button></div>
@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.48"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.49"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1941,8 +1941,29 @@ async function ghPush(manual){
     const r=await fetch(url,{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},h),body:JSON.stringify({message:"Ironmax "+new Date().toLocaleString("fr-FR"),content:b64,sha})});
     if(!r.ok)throw new Error("GitHub "+r.status+(r.status===404?" (dépôt introuvable ou jeton sans accès)":""));
     GH.at=Date.now();if(manual)toast("Envoyé à GitHub ✓");
+    try{await ghStreams(h)}catch(e){}
   }catch(e){GH.err=e.message||"échec";if(manual)toast(GH.err)}
   finally{GHBUSY=false;lsSet(LSG,GH);render()}
+}
+/* Courbes allégées pour Claude : pour chaque séance vélo / course / natation des 21 derniers jours, un fichier streams/<date>_<id>.json
+   (FC, puissance, vitesse, distance, cadence moyennées toutes les 5 s). Écrit une seule fois par séance, quelques Ko chacun.
+   Claude peut ainsi relire tes séances seconde par seconde (ou presque) sans Strava et sans jamais avoir ta clé Intervals. */
+const LSGS="ironmax.ghst";
+async function ghStreams(h){
+  if(!CFG.key||!LIVE||!LIVE.acts)return;const done=lsGet(LSGS,{}),lim=addDays(today(),-21);
+  const todo=LIVE.acts.filter(a=>["velo","course","nat"].includes(a.sp)&&a.date>=lim&&!/^s|^x/.test(String(a.id))&&(a.moving_time||0)>=600&&done[a.id]!==(a.moving_time||0)).sort((x,y)=>x.date<y.date?1:-1).slice(0,6);
+  for(const a of todo){
+    const st=await actStreams(a,"time,heartrate,watts,velocity_smooth,distance,cadence"),t=st.time||[];if(!t.length)continue;
+    const T=Math.floor(t[t.length-1]/5)+1,acc={};const K={hr:"heartrate",w:"watts",v:"velocity_smooth",d:"distance",cad:"cadence"};
+    Object.keys(K).forEach(k=>{if(st[K[k]])acc[k]={s:new Array(T).fill(0),n:new Array(T).fill(0)}});
+    t.forEach((tt,i)=>{const b=Math.floor(tt/5);Object.keys(acc).forEach(k=>{const v=st[K[k]][i];if(v!=null&&!(k==="hr"&&v<30)){acc[k].s[b]+=v;acc[k].n[b]++}})});
+    const out={id:a.id,date:a.date,name:a.name||"",sp:a.sp,start:a.start_date_local||null,dt:5,moving:a.moving_time||0};
+    Object.keys(acc).forEach(k=>{const q=acc[k];out[k]=q.s.map((v,i)=>q.n[i]?(k==="v"?Math.round(v/q.n[i]*100)/100:k==="d"?Math.round(v/q.n[i]):Math.round(v/q.n[i])):null)});
+    const url="https://api.github.com/repos/"+GH.repo+"/contents/streams/"+a.date+"_"+encodeURIComponent(String(a.id))+".json";
+    let sha;const g=await fetch(url,{headers:h});if(g.ok)sha=(await g.json()).sha;
+    const b64=btoa(unescape(encodeURIComponent(JSON.stringify(out))));
+    const r=await fetch(url,{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},h),body:JSON.stringify({message:"Courbes "+a.date+" "+(a.name||""),content:b64,sha})});
+    if(r.ok){done[a.id]=a.moving_time||0;lsSet(LSGS,done)}}
 }
 /* Restauration : remet sur ce téléphone tout ce qui a été sauvegardé dans state.json (sauf la clé Intervals). */
 async function ghRestore(){
