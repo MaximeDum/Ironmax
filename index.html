@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.47"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.48"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1368,7 +1368,7 @@ function planTarget(s){
   if(bike||s.d==="course")return {sport:s.d,n:0,target:0};
   return null;
 }
-const AV=18; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
+const AV=19; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
 /* Dérive de la Z2 après les blocs (sorties longues) : FC en Z2 avant le 1er bloc vs après le dernier, à puissance comparable */
 function z2DriftOf(st,ftp){const w=st.watts,h=st.heartrate;if(!w||!h||!ftp)return null;const n=Math.min(w.length,h.length);if(n<3600)return null;
   const sm=k=>{const o=new Array(n);let acc=0;for(let i=0;i<n;i++){acc+=(w[i]||0);if(i>=k)acc-=(w[i-k]||0);o[i]=acc/Math.min(i+1,k)}return o},w30=sm(30),w60=sm(60);
@@ -1400,7 +1400,7 @@ async function analyzeRecent(acts){
       if(needV&&ANA[a.id]){try{const raw=await apiGetAbs("https://intervals.icu/api/v1/activity/"+encodeURIComponent(a.id)+"/streams.json?types=time,heartrate,velocity_smooth");const st={};(Array.isArray(raw)?raw:Object.keys(raw).map(k=>({type:k,data:raw[k]}))).forEach(x=>st[x.type]=x.data);
         ANA[a.id].v140=st.heartrate&&st.velocity_smooth?IronAnalyze.speedAtHR({time:st.time,hr:st.heartrate,speed:st.velocity_smooth},140,{slope:RUNSLOPE}):null}catch(e){}}
       continue}
-    const plan=planTarget(ps);
+    const plan=Object.assign({},planTarget(ps),{ou:/over.?under/i.test((ps.title||"")+" "+(a.name||""))});
     try{
       const st=await actStreams(a,"time,watts,heartrate,velocity_smooth,distance");
       const estPart=a.sp==="velo"&&a.bike!=="look"?fillPowerDropouts(st,a.date):0;
@@ -1416,7 +1416,7 @@ async function analyzeRecent(acts){
       // dérive jugée avec le contexte : au lendemain d'une grosse séance (charge ≥ 120), jusqu'à 8 % est attendu
       if(res.sum&&res.sum.drift!=null&&!res.sum.n&&res.sum.drift>5&&res.sum.drift<=8){const prev=addDays(a.date,-1),ld=acts.filter(x=>x.date===prev).reduce((t,x)=>t+(x.icu_training_load||0),0);
         if(ld>=120){res.verdict="ok";res.comment=res.comment.replace("marquée : chaleur, hydratation ou fatigue","attendue au lendemain de ta grosse séance d'hier")}}
-      ANA[a.id]={title:ps.title,comment:res.comment+(estPart>.02?` · Puissance estimée par la FC sur ${Math.round(estPart*((a.elapsed_time||a.moving_time)/60))} min (capteur décroché).`:"")+(a.parts?` · Séance en ${a.parts.length} parties, analysée d'un seul tenant.`:"")+(outdoorRide(a)&&res.reps.length?" · Blocs en puissance normalisée (sortie extérieure, roue libre comprise).":""),verdict:res.verdict,est:estPart>.02?1:0,reps:(res.z2?[[res.z2[0],Math.round(res.z2[1]*100)/100,Math.round(res.z2[2]),0,"Z2"]]:[]).concat(res.reps.map(r=>[r.dur,Math.round(r.v*100)/100,Math.round(r.hr),0,r.label||null,r.gps?1:0,r.s!=null?Math.round(r.s):null])),recs:res.recs.map(r=>[r.dur,Math.round(r.drop60)]),sum:res.sum,sport:a.sp,date:a.date,av:AV,fixAt:bf?bf.at:undefined,z2d:(a.sp==="velo"&&["long","brick","sim"].includes(ps.k))?(()=>{try{return z2DriftOf({watts:st.watts,heartrate:st.heartrate},INP.ftp)}catch(e){return null}})():null};
+      ANA[a.id]={title:ps.title,comment:res.comment+(estPart>.02?` · Puissance estimée par la FC sur ${Math.round(estPart*((a.elapsed_time||a.moving_time)/60))} min (capteur décroché).`:"")+(a.parts?` · Séance en ${a.parts.length} parties, analysée d'un seul tenant.`:"")+(outdoorRide(a)&&res.reps.length?" · Blocs en puissance normalisée (sortie extérieure, roue libre comprise).":""),verdict:res.verdict,est:estPart>.02?1:0,reps:(res.z2?[[res.z2[0],Math.round(res.z2[1]*100)/100,Math.round(res.z2[2]),0,"Z2"]]:[]).concat(res.reps.map(r=>[r.dur,Math.round(r.v*100)/100,Math.round(r.hr),0,r.label||null,r.gps?1:0,r.s!=null?Math.round(r.s):null])),recs:res.recs.map(r=>[r.dur,Math.round(r.drop60)]),ou:res.reps.some(r=>r.ou)?res.reps.map(r=>r.ou?[r.ou.pk,r.ou.tr,r.ou.pU,r.ou.pO]:null):undefined,sum:res.sum,sport:a.sp,date:a.date,av:AV,fixAt:bf?bf.at:undefined,z2d:(a.sp==="velo"&&["long","brick","sim"].includes(ps.k))?(()=>{try{return z2DriftOf({watts:st.watts,heartrate:st.heartrate},INP.ftp)}catch(e){return null}})():null};
     }catch(e){}
   }
   const keys=Object.keys(ANA).sort((x,y)=>(ANA[x].date<ANA[y].date?1:-1));keys.slice(80).forEach(k=>delete ANA[k]);lsSet("ironmax.ana",ANA);
@@ -2516,6 +2516,10 @@ function hrExpect(x){if(!x||!x.reps||!["velo","course"].includes(x.sport))return
 // « Incroyable » : séance déjà Excellente ET chaque bloc de travail ≥ 3 bpm sous l'attendu, moyenne ≥ 5 bpm sous l'attendu
 function isIncredible(x,grade){if(grade!=="Excellente")return false;const e=hrExpect(x);if(!e)return false;const w=e.filter(r=>!r.z2);if(!w.length)return false;
   if(w.every(r=>r.d<=-3)&&w.reduce((t,r)=>t+r.d,0)/w.length<=-4)return true;
+  // over-under : la moyenne des blocs est gonflée par les overs ; on exige un cœur sous l'attendu ET les signes propres à l'exercice
+  // (pics qui plafonnent d'un bloc à l'autre, FC qui redescend franchement dans les unders)
+  {const an=ANA[x.id]||Object.values(ANA).find(v=>v&&v.date===x.date&&v.sport===x.sport&&v.sum&&v.sum.ou),ou=an&&an.sum&&an.sum.ou;
+    if(ou&&w.every(r=>r.d<=-1)&&w.reduce((t,r)=>t+r.d,0)/w.length<=-3&&ou.plateau&&ou.clr>=5)return true}
   // ou : record sur la même séance — plus de puissance (ou d'allure), au moins autant de temps de travail, et un cœur plus bas que la dernière fois
   return !!recordVsLast(x)}
 function recordVsLast(x){const all=Object.values(ANA),cur=all.find(v=>v&&v.date===x.date&&v.sport===x.sport&&v.reps&&v.reps.length);if(!cur||!cur.title)return null;
@@ -2923,7 +2927,7 @@ function blocksSvg(x,a,tgt){
 function workReps(x){const an=ANA[x.id],w=withClaude({id:x.id,date:x.date,sport:x.sp,reps:an&&an.reps,comment:an?an.comment:"",verdict:an&&an.verdict});
   return (w.reps||[]).filter(r=>r&&r[0]>0&&r[1]>0&&r[2]>60&&!/^(Z2|Tempo)$/.test(r[4]||"")&&!/chauff|calme|principal/i.test(r[4]||""))}
 /* FC bloc par bloc : une ligne par séance (les plus anciennes en gris, la séance du jour en rouge) */
-function blocksCmpSvg(a,sim){if(a.sp==="nat")return"";const L=sim.slice().reverse().concat([a]).map(x=>({x,r:workReps(x)})).filter(o=>o.r.length>=2);
+function blocksCmpSvg(a,sim,opt){opt=opt||{};if(a.sp==="nat")return"";const L=sim.slice().reverse().concat([a]).map(x=>({x,r:(opt.reps||workReps)(x)})).filter(o=>o.r&&o.r.length>=2);
   if(L.length<2||!L.some(o=>o.x===a))return"";
   const W=340,H=150,pl=30,pr=58,pt=10,pb=22,nMax=Math.max(...L.map(o=>o.r.length)),hs=L.flatMap(o=>o.r.map(r=>r[2]));
   let lo=Math.floor(Math.min(...hs)/5)*5-2,hi=Math.ceil(Math.max(...hs)/5)*5+2;
@@ -2935,10 +2939,10 @@ function blocksCmpSvg(a,sim){if(a.sp==="nat")return"";const L=sim.slice().revers
   const nO=L.length-1;let oi=0;
   L.forEach(o=>{const cur=o.x===a,c=cur?"var(--acc)":"#8A93A1",op=cur?1:(nO<=1?.75:.45+.35*(oi++/(nO-1))),pts=o.r.map((r,i)=>[X(i),Y(r[2])]);
     g+=`<g opacity="${cur?1:op.toFixed(2)}"><polyline points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${c}" stroke-width="${cur?2.4:2}" stroke-linejoin="round"/>`+
-      pts.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="${c}" stroke="var(--card)" stroke-width="2"><title>${fdate(o.x.date)} · bloc ${i+1} : ${Math.round(o.r[i][2])} bpm à ${a.sp==="velo"?Math.round(o.r[i][1])+" W":paceKm(o.r[i][1]*3.6)+"/km"}</title></circle>`).join("")+
+      pts.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="${c}" stroke="var(--card)" stroke-width="2"><title>${fdate(o.x.date)} · bloc ${i+1} : ${opt.tipPre||""}${Math.round(o.r[i][2])} bpm à ${a.sp==="velo"?Math.round(o.r[i][1])+" W":paceKm(o.r[i][1]*3.6)+"/km"}</title></circle>`).join("")+
       `<text x="${(pts[pts.length-1][0]+7).toFixed(1)}" y="${(pts[pts.length-1][1]+3).toFixed(1)}" style="fill:${cur?"var(--txt)":"var(--mut)"};font-weight:${cur?700:400}">${fdate(o.x.date).replace(/\.$/,"")}</text></g>`});
   const leg=L.map(o=>`<span style="display:inline-flex;align-items:center;gap:5px;margin-right:12px"><i style="width:14px;height:3px;border-radius:2px;background:${o.x===a?"var(--acc)":"#8A93A1"};display:inline-block"></i>${fdate(o.x.date).replace(/\.$/,"")} · ${o.r.length} × ${fmtDur(o.r)} · ${int(o)}</span>`).join("");
-  return `<div class="dl" style="margin-top:10px">FC moyenne bloc par bloc<small>plus bas à la même intensité = progrès</small></div>${g}</svg><div class="muted" style="font-size:11.5px;line-height:1.7">${leg}</div>`}
+  return `<div class="dl" style="margin-top:10px">${opt.title||"FC moyenne bloc par bloc"}<small>${opt.sub||"plus bas à la même intensité = progrès"}</small></div>${g}</svg><div class="muted" style="font-size:11.5px;line-height:1.7">${leg}</div>`}
 function fmtDur(r){const m=Math.round(r.reduce((t,x)=>t+x[0],0)/r.length/60);return m+"'"}
 function cmpSvg(a,sim){const L=sim.slice().reverse().concat([a]);
   const useR=a.sp!=="nat"&&workReps(a).length>=2,effR=x=>{const r=workReps(x);if(r.length<2)return null;const T=r.reduce((t,q)=>t+q[0],0);return r.reduce((t,q)=>t+q[1]*q[0],0)/r.reduce((t,q)=>t+q[2]*q[0],0)*(a.sp==="velo"?1:1000)};
@@ -2960,6 +2964,8 @@ function keyPoints(a,x,ps,an,sim){const good=[],bad=[],tgt=ps?planTarget(ps):nul
     if(work.length>=2){const f=work.map(r=>r[1]),d=(f[f.length-1]/f[0]-1)*100*(a.sp==="velo"?1:1);if(Math.abs(d)<=2)good.push("Blocs réguliers du premier au dernier");else if(d<-2)bad.push(`Le dernier bloc est ${Math.abs(Math.round(d))} % moins ${a.sp==="velo"?"puissant":"rapide"} que le premier`);else good.push("Tu finis plus fort que tu n'as commencé")}}
   const E=hrExpect(x);if(E&&E.length){const w=E.filter(e=>!e.z2),m=(w.length?w:E).reduce((t,e)=>t+e.d,0)/(w.length||E.length);
     if(m<=-3)good.push(`Cœur plus économe que d'habitude : ${Math.round(-m)} bpm sous la FC attendue`);else if(m>=3)bad.push(`FC plus haute que d'habitude : +${Math.round(m)} bpm par rapport à l'attendu (fatigue, chaleur, maladie ?)`);else good.push("FC conforme à ce que tes séances prédisent")}
+  const ou=an&&an.sum&&an.sum.ou;if(ou){(ou.plateau?good:bad).push(ou.plateau?`Pics de FC qui plafonnent : ${ou.last.join(" → ")} bpm en fin de bloc (max ${ou.top})`:`Pics de FC qui montent encore au dernier bloc (${ou.last.join(" → ")} bpm)`);
+    (ou.clr>=4?good:ou.clr<2?bad:good).push(`La FC redescend de ${Math.round(ou.clr)} bpm dans les unders${ou.clr>=4?" : le lactate des overs est bien évacué":ou.clr<2?" seulement : unders trop durs ou fatigue":""}`)}
   const dr=an&&an.sum&&an.sum.drift;if(dr!=null&&isFinite(dr)){if(dr<=3)good.push(`Dérive cardiaque faible (${frn(dr.toFixed(1))} %) : endurance solide`);else if(dr<=5)good.push(`Dérive cardiaque correcte (${frn(dr.toFixed(1))} %)`);else bad.push(`Dérive cardiaque marquée (${frn(dr.toFixed(1))} %) : hydratation, chaleur ou fatigue`)}
   const rc=x.recs&&x.recs.length?x.recs.map(r=>r[1]).filter(v=>v>0):[];if(rc.length){const m=rc.reduce((t,v)=>t+v,0)/rc.length;(m>=20?good:m<12?bad:good).push(`Récupération entre les blocs : −${Math.round(m)} bpm en 1 minute${m>=20?" (rapide)":m<12?" (lente)":""}`)}
   const z=a.icu_hr_zone_times;if(Array.isArray(z)&&ps){const tot=z.reduce((t,v)=>t+(v||0),0),easy=(z[0]+z[1])/tot*100;const easyS=/z2|endurance|long|récup|facile|continu/i.test((ps.title||"")+(ps.k||""))&&!(tgt&&tgt.n);
@@ -2979,13 +2985,28 @@ function fmtComment(c,cls){if(!c)return"";let note="";c=String(c).replace(/\s*\(
   const warn=[],concl=[];rest.split(/(?<=\.)\s+/).forEach(t=>{if(/^À surveiller/.test(t))warn.push(t.replace(/^À surveiller\s*:\s*/,"").replace(/\.$/,""));else if(t.trim())concl.push(t)});
   const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
   return `<div class="lc ${cls||""}" style="margin-top:6px">${G?`<b>${G}</b>`:""}<ul style="margin:${G?"6px":"0"} 0 0;padding-left:18px;line-height:1.5">${items.map(t=>`<li>${esc(cap(t))}</li>`).join("")}${warn.map(t=>`<li style="color:#F5A524">⚠️ ${esc(cap(t))}</li>`).join("")}</ul>${concl.length?`<div style="margin-top:6px;font-weight:600">${esc(concl.join(" "))}</div>`:""}${note?`<div class="muted" style="font-size:11.5px;margin-top:4px">${esc(cap(note))}</div>`:""}</div>`}
+/* Over-under : pics de FC en fin d'over et creux en fin d'under, cycle par cycle, bloc par bloc */
+function ouOf(id){const an=ANA[id];return an&&an.ou&&an.ou.some(q=>q)?an:null}
+function ouReps(x){const an=ouOf(x.id);if(!an)return null;const W=workReps(x);return an.ou.filter(q=>q).map((q,i)=>[W[i]?W[i][0]:900,W[i]?W[i][1]:(q[2]*2+q[3])/3,q[0][q[0].length-1]])}
+function ouHtml(a,an){if(!an||!an.ou||!an.ou.some(q=>q))return"";const B=an.ou.filter(q=>q),C=["#4EA8FF","#F5A524","#FF4D6D","#3DDC84"];
+  const nC=Math.max(...B.map(q=>q[0].length)),all=B.flatMap(q=>q[0].concat(q[1])).filter(v=>v>0),lo=Math.floor(Math.min(...all)/5)*5-2,hi=Math.ceil(Math.max(...all)/5)*5+2;
+  const W=340,H=150,pl=30,pr=24,pt=10,pb=22,X=i=>pl+(nC>1?i/(nC-1):.5)*(W-pl-pr),Xt=i=>pl+(nC>1?(i+.5)/(nC-1):.5)*(W-pl-pr),Y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
+  let g=`<svg class="chart" viewBox="0 0 ${W} ${H}">`;
+  for(let v=Math.ceil(lo/5)*5;v<=hi;v+=5)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-4}" y="${Y(v)+3}" text-anchor="end">${v}</text>`;
+  for(let i=0;i<nC;i++)g+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle">Over ${i+1}</text>`;
+  B.forEach((q,b)=>{const c=C[b%C.length],P=q[0].map((v,i)=>[X(i),Y(v)]),T=q[1].map((v,i)=>[Xt(i),Y(v)]);
+    g+=`<polyline points="${P.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${c}" stroke-width="2.2"/>`+P.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.6" fill="${c}" stroke="var(--card)" stroke-width="1.5"><title>Bloc ${b+1} · fin de l'over ${i+1} : ${q[0][i]} bpm</title></circle>`).join("")+
+      T.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="var(--card)" stroke="${c}" stroke-width="1.6"><title>Bloc ${b+1} · fin de l'under ${i+1} : ${q[1][i]} bpm</title></circle>`).join("")});
+  const leg=B.map((q,b)=>`<span style="display:inline-flex;align-items:center;gap:5px;margin-right:12px"><i style="width:14px;height:3px;border-radius:2px;background:${C[b%C.length]};display:inline-block"></i>Bloc ${b+1} · ${q[2]}/${q[3]} W</span>`).join("");
+  const tbl=`<table class="rt" style="margin-top:6px"><tr><th>Bloc</th><th>Pics (fin des overs)</th><th>Creux (unders)</th><th>Redescente</th></tr>${B.map((q,b)=>{const d=q[1].map((t,i)=>q[0][i]-t),m=d.length?d.reduce((u,v)=>u+v,0)/d.length:0;return `<tr><td>${b+1}</td><td>${q[0].join(" · ")}</td><td>${q[1].join(" · ")}</td><td><b>−${Math.round(m)}</b></td></tr>`}).join("")}</table>`;
+  return `<div class="dl" style="margin-top:10px">Over-under, cycle par cycle<small>points pleins = pic en fin d'over · creux = fin d'under · bon signe : la FC redescend et les pics plafonnent</small></div>${g}</svg><div class="muted" style="font-size:11.5px;line-height:1.7">${leg}</div>${tbl}`}
 function debriefHtml(a,x,ps,an,sim){
   if(!["velo","course","nat"].includes(a.sp))return"";
   const tgt=ps?planTarget(ps):null,{good,bad}=keyPoints(a,x,ps,an,sim);
   let plan="";if(ps){try{const st=steps(ps.k,ps.p,ps.min,ps.phase||"").filter(r=>r&&r[1]);plan=`<div class="dl" style="margin-top:4px">Prévu au programme<small>${esc(ps.title)} · ${hm(ps.min||0)}</small></div><div style="font-size:12.5px;line-height:1.45;margin-top:4px">${st.slice(0,6).map(r=>`<div><b>${esc(r[0]||"")}</b>${r[0]?" : ":""}${esc(r[1])}</div>`).join("")}</div>`}catch(e){}}
   const pts=(good.length||bad.length)?`<div class="dl" style="margin-top:10px">Points clés</div><div style="font-size:13.5px;line-height:1.5;margin-top:4px">${good.map(t=>`<div>✅ ${esc(t)}</div>`).join("")}${bad.map(t=>`<div>⚠️ ${esc(t)}</div>`).join("")}</div>`:"";
   const zb=a.sp!=="nat"&&Array.isArray(a.icu_hr_zone_times)?`<div class="dl" style="margin-top:10px">Temps par zone de FC</div>${zonesBar(a)}`:"";
-  return `<div class="dc"><div class="dl">Analyse</div>${pts}${blocksSvg(x,a,tgt&&tgt.target)}${z2DriftHtml(a,an)}${zb}${plan}</div>`}
+  return `<div class="dc"><div class="dl">Analyse</div>${pts}${blocksSvg(x,a,tgt&&tgt.target)}${ouHtml(a,an)}${z2DriftHtml(a,an)}${zb}${plan}</div>`}
 
 async function sessDetail(id){
   const a=(LIVE&&LIVE.acts||[]).find(x=>x.id===id);if(!a)return;
@@ -2995,7 +3016,7 @@ async function sessDetail(id){
   const stats=`<div class="vg" style="grid-template-columns:repeat(3,1fr);margin-top:10px">${st("Durée",hm((a.moving_time||0)/60))}${st("Distance",a.distance?(a.sp==="nat"?Math.round(a.distance)+" m":frn((a.distance/1000).toFixed(1))+" km"):"")}${st(a.sp==="velo"?"Puissance (NP)":"Allure",intensTxt(a))}${st("FC moy. / max",a.average_heartrate?Math.round(a.average_heartrate)+" / "+(a.max_heartrate||"—"):"")}${st("Dénivelé",a.total_elevation_gain?Math.round(a.total_elevation_gain)+" m":"")}${st("Charge",a.icu_training_load?Math.round(a.icu_training_load):"")}</div>`;
   const sim=similarActs(a),e0=effOf(a),eA=sim.map(effOf).filter(v=>v),eM=eA.length?eA.reduce((p,q)=>p+q,0)/eA.length:null;
   const cmp=sim.length?`<div class="dc"><div class="dl">Comparaison${ps&&sim.byPlan?`<small>${esc(ps.title)} précédentes</small>`:"<small>séances de même sport et durée proche</small>"}</div>
-    ${blocksCmpSvg(a,sim)}${cmpSvg(a,sim)}
+    ${blocksCmpSvg(a,sim)}${ouOf(a.id)?blocksCmpSvg(a,sim.filter(q=>ouOf(q.id)),{reps:ouReps,title:"Over-under : pic de FC en fin de bloc",sub:"dernier over de chaque bloc · plus bas à la même puissance = progrès",tipPre:"pic "}):""}${cmpSvg(a,sim)}
     <details style="margin-top:8px"><summary class="muted" style="font-size:12.5px">Voir le tableau</summary><table class="rt"><tr><th>Date</th><th>Durée</th><th>${a.sp==="velo"?"Puiss.":"Allure"}</th><th>FC</th><th>Note</th></tr>
     <tr style="font-weight:700"><td>${fdate(a.date).replace(/\.$/,"")}</td><td>${hm((a.moving_time||0)/60)}</td><td>${intensTxt(a)}</td><td>${a.average_heartrate?Math.round(a.average_heartrate):"—"}</td><td>${g||"—"}</td></tr>
     ${sim.map(s=>{const sa=ANA[s.id],sx=withClaude({id:s.id,date:s.date,sport:s.sp,reps:sa&&sa.reps,comment:sa?sa.comment:"",verdict:sa&&sa.verdict});return `<tr><td>${fdate(s.date).replace(/\.$/,"")}</td><td>${hm((s.moving_time||0)/60)}</td><td>${intensTxt(s)}</td><td>${s.average_heartrate?Math.round(s.average_heartrate):"—"}</td><td>${sx.verdict?gradeOf(sx):"—"}</td></tr>`}).join("")}</table></details>
@@ -3130,10 +3151,10 @@ function anBikeEF(){
 /* --- 2b. Vélo : même séance, même cœur ? (W/bpm comparé seulement entre séances du même type) --- */
 function anBikeSame(){
   const W=a=>a.average_watts||a.icu_average_watts;
-  const fam=[{n:"Sweet spot",re:/sweet spot/i,c:"#F5A524"},{n:"Z2 + tempo",re:/z[12][^a-z]*\+|z2.*tempo|tempo.*z2/i,c:"#4EA8FF"}];
+  const fam=[{n:"Sweet spot",re:/sweet spot/i,c:"#F5A524"},{n:"Over-under",re:/over.?under/i,c:"#FF4D6D"},{n:"Z2 + tempo",re:/z[12][^a-z]*\+|z2.*tempo|tempo.*z2/i,c:"#4EA8FF"}];
   const all=anActs(RG(84)).filter(a=>a.sp==="velo"&&!a.west&&W(a)&&a.average_heartrate>90&&(a.moving_time||0)>=1800).sort((x,y)=>x.date<y.date?-1:1);
   let body="",reads=[];
-  fam.forEach(f=>{const L=all.filter(a=>f.re.test(a.name||"")&&!(f.n!=="Sweet spot"&&/sweet spot/i.test(a.name||"")));if(L.length<2)return;
+  fam.forEach(f=>{const L=all.filter(a=>f.re.test(a.name||"")&&!(f.n!=="Sweet spot"&&/sweet spot/i.test(a.name||""))&&!(f.n!=="Over-under"&&/over.?under/i.test(a.name||"")));if(L.length<2)return;
     const pts=L.map(a=>{const wr=a.date<HR_STRAP;const vv=W(a)/a.average_heartrate,adj=vv*a.average_heartrate/(a.average_heartrate+WRIST_BIKE);return {d:a.date,v:vv,err:wr?[vv,adj]:null,tv:wr?adj:null,wr,c:f.c,tr:true,hollow:wr,tip:`${fdate(a.date)} · ${a.name} : ${Math.round(W(a))} W pour ${Math.round(a.average_heartrate)} bpm → ${frn((W(a)/a.average_heartrate).toFixed(2))} W/bpm${wr?" · FC au poignet, hors comparaison":""}`}});
     const G=pts.filter(p=>!p.wr),LG=L.filter(a=>a.date>=HR_STRAP);if(G.length<2){body+=trendChart(pts,{fmt:v=>v.toFixed(2).replace(".",","),roll:3,c:f.c,h:110});return}
     const n=Math.min(2,G.length>>1)||1,first=mean(G.slice(0,n).map(p=>p.v)),last=mean(G.slice(-n).map(p=>p.v)),ch=(last/first-1)*100;

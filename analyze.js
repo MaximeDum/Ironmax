@@ -34,6 +34,30 @@
   }
   const smooth = (a, w) => { const o = new Array(a.length); let s = 0; const q = []; for (let i = 0; i < a.length; i++) { q.push(a[i] || 0); s += a[i] || 0; if (q.length > w) s -= q.shift(); o[i] = s / q.length; } return o; };
 
+  // Over-under : dans un bloc, la puissance alterne entre un « under » (sous le seuil) et un « over » (au-dessus).
+  // La moyenne du bloc ne dit pas l'essentiel : on relève le pic de FC à la fin de chaque over (la FC suit avec ~10–20 s de retard)
+  // et le creux à la fin de chaque under. Bon signe : la FC redescend dans les unders et les pics plafonnent.
+  function ouCycles(val, hr, s0, s1) {
+    if (s1 - s0 < 360) return null;
+    const sm = smooth(val.slice(s0, s1), 10).map((_, i, a) => a[Math.min(a.length - 1, i + 5)]);   // moyenne 10 s recentrée
+    const srt = sm.filter(v => v > 0).sort((x, y) => x - y); if (srt.length < 300) return null;
+    const p20 = srt[Math.floor(srt.length * .2)], p80 = srt[Math.floor(srt.length * .8)];
+    if (!(p20 > 0) || p80 / p20 < 1.06) return null;
+    const thr = (p20 + p80) / 2; let seg = [], st = -1;
+    for (let i = 0; i < sm.length; i++) { if (sm[i] >= thr && st < 0) st = i; if ((sm[i] < thr || i === sm.length - 1) && st >= 0) { seg.push([st, i]); st = -1; } }
+    const mg = []; seg.forEach(q => { const l = mg[mg.length - 1]; if (l && q[0] - l[1] < 8) l[1] = q[1]; else mg.push(q.slice()); });
+    const ov = mg.filter(q => q[1] - q[0] >= 25 && q[1] - q[0] <= 200).map(q => [q[0] + s0, q[1] + s0]);
+    if (ov.length < 3) return null;
+    const hmax = (x, y) => { const w = hr.slice(Math.max(0, x), Math.min(hr.length, y)).filter(h => h > 30); return w.length ? Math.max(...w) : null; };
+    const hmin = (x, y) => { const w = hr.slice(Math.max(0, x), Math.min(hr.length, y)).filter(h => h > 30); return w.length ? Math.min(...w) : null; };
+    const pk = [], tr = [];
+    ov.forEach((o, k) => { const nx = ov[k + 1]; pk.push(hmax(o[0], Math.min(o[1] + 25, nx ? nx[0] + 5 : s1 + 20)));
+      if (nx) tr.push(hmin(o[1] + 15, nx[0] + 10)); });
+    const pO = mean(ov.flatMap(o => val.slice(o[0], o[1]))), inO = new Uint8Array(s1 - s0); ov.forEach(o => { for (let k = o[0]; k < o[1]; k++) inO[k - s0] = 1; });
+    const pU = mean(val.slice(s0, s1).filter((v, k) => !inO[k] && v > 0));
+    return { pk: pk.map(Math.round), tr: tr.map(Math.round), pO: Math.round(pO), pU: Math.round(pU), oDur: Math.round(mean(ov.map(o => o[1] - o[0]))) };
+  }
+
   function detectReps(val, plan) {
     const sm = smooth(val, plan.sport === "velo" ? 30 : 20), thr = plan.target * 0.88;
     let segs = [], start = -1;
@@ -136,7 +160,7 @@
       const avgV = isBike && prof.outdoor ? np(seg) : (!isBike && r.dist) ? spd(s[0], s[1], (() => { const q = []; for (let i = s[0]; i < s[1]; i++) if (val[i] > .5) q.push(i); return q; })()) : mean(seg), third = Math.max(30, Math.floor((s[1] - s[0] - 60) / 3));
       const hStart = mean(hr.slice(s[0] + 60, s[0] + 60 + third).filter(x => x > 30)), hEnd = mean(hr.slice(s[1] - third, s[1]).filter(x => x > 30));
       const pw = st.power ? mean(st.power.slice(s[0], s[1]).filter(x => x > 0)) : null;
-      res.reps.push({ i: i + 1, s: s[0], dur: s[1] - s[0], v: avgV, pct: avgV / plan.target * 100, hr: mean(h), hrEnd: hEnd, intra: hEnd - hStart, pw });
+      res.reps.push({ i: i + 1, s: s[0], dur: s[1] - s[0], v: avgV, pct: avgV / plan.target * 100, hr: mean(h), hrEnd: hEnd, intra: hEnd - hStart, pw, ou: isBike && plan.ou ? ouCycles(val, hr, s[0], s[1]) : null });
       const next = reps[i + 1] ? reps[i + 1][0] : Math.min(val.length, s[1] + (plan.recSec || 300));
       if (reps[i + 1] || plan.recSec) {
         const peak = Math.max(...hr.slice(Math.max(0, s[1] - 10), Math.min(hr.length, s[1] + 15)).filter(x => x > 30));
@@ -178,6 +202,17 @@
     bits.push(`${n}/${plan.n} × ${fmtT(plan.repSec)} à ${fmtV(mean(res.reps.map(x => x.v)))} (${cible})`);
     bits.push(`FC moyenne ${res.reps.map(x => Math.round(x.hr)).join(" → ")} bpm` + (n > 1 ? ` (${drift >= 0 ? "+" : ""}${drift.toFixed(1).replace(".", ",")} %, ${Math.abs(drift) <= 3 ? "stable" : drift <= 7 ? "dérive modérée" : "dérive marquée"})` : ""));
     if (drift > 7) warn.push("dérive cardiaque marquée");
+    // over-under : pics (fin des overs) et redescente dans les unders
+    const OU = res.reps.filter(x => x.ou);
+    if (OU.length && OU.length === n) {
+      const last = OU.map(x => x.ou.pk[x.ou.pk.length - 1]), clr = mean(OU.flatMap(x => x.ou.tr.map((t, k) => x.ou.pk[k] - t))),
+        rise = OU.map(x => x.ou.pk[x.ou.pk.length - 1] - x.ou.pk[0]), lastRise = rise[rise.length - 1], top = Math.max(...OU.flatMap(x => x.ou.pk)),
+        plateau = n < 2 || last[n - 1] <= Math.max(...last.slice(0, -1)) + 1;
+      res.sum.ou = { last, clr, rise, top, plateau, pO: Math.round(mean(OU.map(x => x.ou.pO))), pU: Math.round(mean(OU.map(x => x.ou.pU))) };
+      bits.push(`over-under ${res.sum.ou.pU}/${res.sum.ou.pO} W : pic en fin de bloc ${last.join(" → ")} bpm (max ${top})${plateau ? ", qui plafonne" : ", qui monte encore"} · la FC redescend de ${Math.round(clr)} bpm dans les unders${clr >= 4 ? " (lactate bien évacué)" : clr >= 2 ? "" : " : à peine"}`);
+      if (clr < 2) warn.push("la FC ne redescend pas dans les unders (unders trop durs ou fatigue)");
+      if (n >= 2 && last[n - 1] > Math.max(...last.slice(0, -1)) + 4 && lastRise >= 8) warn.push("les pics s'emballent au dernier bloc");
+    }
     if (res.recs.length) {
       const tz = res.recs.map(x => x.tz).filter(x => x != null);
       // La vitesse de récup ne veut dire quelque chose qu'après des répétitions dures (FC ≥ 80 % de la réserve).
@@ -189,7 +224,7 @@
     }
     const margin = !note.length && (pct > 103 || (drift < 2 && (!res.sum.hard || drop >= 30)));
     // exécution parfaite : toutes les répétitions, cible tenue à ±3 %, FC qui monte peu d'un bloc à l'autre, récup correcte
-    const perfect = !note.length && n >= plan.n && pct >= 97 && pct <= 103 && drift <= 5 && (!res.recs.length || drop >= 18);
+    const perfect = !note.length && n >= plan.n && pct >= 97 && pct <= 103 && drift <= 5 && (!res.recs.length || drop >= 18) && (!res.sum.ou || (res.sum.ou.plateau && res.sum.ou.clr >= 3));
     res.verdict = warn.length ? "warn" : (margin || perfect) ? "up" : "ok";
     const concl = warn.length ? `À surveiller : ${warn.join(", ")}.` : margin ? "Séance maîtrisée avec de la marge : la cible pourra monter si ça se confirme." : perfect ? "Séance exécutée parfaitement : cible tenue, FC sous contrôle." : "Séance maîtrisée.";
     if (note.length) bits.push(note.join(" · "));
