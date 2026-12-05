@@ -59,7 +59,8 @@
   }
 
   function detectReps(val, plan) {
-    const sm = smooth(val, plan.sport === "velo" ? 30 : 20), thr = plan.target * 0.88;
+    const tMin = plan.tg ? Math.min(...plan.tg) : plan.target, rMin = plan.rs ? Math.min(...plan.rs) : plan.repSec;
+    const sm = smooth(val, plan.sport === "velo" ? 30 : 20), thr = tMin * 0.88;
     let segs = [], start = -1;
     for (let i = 0; i < sm.length; i++) {
       if (sm[i] >= thr && start < 0) start = i;
@@ -70,12 +71,13 @@
     segs.forEach(s => { const l = merged[merged.length - 1]; if (l && s[0] - l[1] < 20) l[1] = s[1]; else merged.push(s.slice()); });
     // le lissage décale les bords : on recale de la moitié de la fenêtre
     const off = plan.sport === "velo" ? 15 : 10;
-    let reps = merged.map(s => [Math.max(0, s[0] - off), Math.max(0, s[1] - off)]).filter(s => s[1] - s[0] >= plan.repSec * 0.5);
+    let reps = merged.map(s => [Math.max(0, s[0] - off), Math.max(0, s[1] - off)]).filter(s => s[1] - s[0] >= rMin * 0.5);
     if (reps.length > plan.n) reps = reps.map((s, i) => [s, i]).sort((a, b) => (b[0][1] - b[0][0]) - (a[0][1] - a[0][0])).slice(0, plan.n).sort((a, b) => a[1] - b[1]).map(x => x[0]);
     return reps;
   }
 
   function analyze(plan, st, prof) {
+    const TG = i => (plan.tg && plan.tg[i]) || plan.target, RS = i => (plan.rs && plan.rs[i]) || plan.repSec;
     const R = prof.fcmax - prof.fcrest, z1 = Math.round(prof.fcrest + 0.6 * R);
     const r = resample(st), hr = cleanHR(r.hr), val = r.val, isBike = plan.sport === "velo";
     // allure d'un passage = distance parcourue / temps en mouvement (comme Strava), plus juste que la moyenne de la vitesse lissée
@@ -160,7 +162,7 @@
       const avgV = isBike && prof.outdoor ? np(seg) : (!isBike && r.dist) ? spd(s[0], s[1], (() => { const q = []; for (let i = s[0]; i < s[1]; i++) if (val[i] > .5) q.push(i); return q; })()) : mean(seg), third = Math.max(30, Math.floor((s[1] - s[0] - 60) / 3));
       const hStart = mean(hr.slice(s[0] + 60, s[0] + 60 + third).filter(x => x > 30)), hEnd = mean(hr.slice(s[1] - third, s[1]).filter(x => x > 30));
       const pw = st.power ? mean(st.power.slice(s[0], s[1]).filter(x => x > 0)) : null;
-      res.reps.push({ i: i + 1, s: s[0], dur: s[1] - s[0], v: avgV, pct: avgV / plan.target * 100, hr: mean(h), hrEnd: hEnd, intra: hEnd - hStart, pw, ou: isBike && plan.ou ? ouCycles(val, hr, s[0], s[1]) : null });
+      res.reps.push({ i: i + 1, s: s[0], dur: s[1] - s[0], v: avgV, pct: avgV / TG(i) * 100, hr: mean(h), hrEnd: hEnd, intra: hEnd - hStart, pw, ou: isBike && plan.ou ? ouCycles(val, hr, s[0], s[1]) : null });
       const next = reps[i + 1] ? reps[i + 1][0] : Math.min(val.length, s[1] + (plan.recSec || 300));
       if (reps[i + 1] || plan.recSec) {
         const peak = Math.max(...hr.slice(Math.max(0, s[1] - 10), Math.min(hr.length, s[1] + 15)).filter(x => x > 30));
@@ -177,12 +179,13 @@
     if (!isBike && res.reps.length >= 3 && res.reps.every(x => x.pw > 0)) {
       const med = arr => { const s = arr.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
       const mV = med(res.reps.map(x => x.v)), mP = med(res.reps.map(x => x.pw)), mH = med(res.reps.map(x => x.hr));
-      res.reps.forEach(x => { if (Math.abs(x.v / mV - 1) > 0.025 && Math.abs(x.pw / mP - 1) < 0.03 && Math.abs(x.hr - mH) < 5) { x.gps = 1; x.vMeas = x.v; x.v = mV * x.pw / mP; x.pct = x.v / plan.target * 100; } });
+      res.reps.forEach(x => { if (Math.abs(x.v / mV - 1) > 0.025 && Math.abs(x.pw / mP - 1) < 0.03 && Math.abs(x.hr - mH) < 5) { x.gps = 1; x.vMeas = x.v; x.v = mV * x.pw / mP; x.pct = x.v / TG(x.i - 1) * 100; } });
       const g = res.reps.filter(x => x.gps); if (g.length) res.gps = g.map(x => `bloc ${x.i} mesuré à ${pace(x.vMeas)} mais même puissance que les autres → ≈ ${pace(x.v)} (GPS)`);
     }
     const n = res.reps.length, pct = mean(res.reps.map(x => x.pct)), first = res.reps[0], last = res.reps[n - 1];
-    const drift = n > 1 ? (last.hr / first.hr - 1) * 100 : (first ? first.intra / first.hr * 100 : 0);
-    const shortReps = res.reps.filter(x => x.dur < plan.repSec * 0.9).length;
+    // blocs d'intensités différentes (ex. 25' à 230 W puis 60' à 207 W) : la dérive se lit dans chaque bloc, pas d'un bloc à l'autre
+    const drift = plan.tg ? mean(res.reps.map(x => x.intra / x.hr * 100)) : n > 1 ? (last.hr / first.hr - 1) * 100 : (first ? first.intra / first.hr * 100 : 0);
+    const shortReps = res.reps.filter(x => x.dur < RS(x.i - 1) * 0.9).length;
     const drop = mean(res.recs.map(x => x.drop60));
     res.sum = { n, N: plan.n, pct, drift, drop, z1, shortReps };
     // --- verdict
@@ -190,17 +193,19 @@
     if (!n) { res.verdict = "warn"; res.comment = "Aucune répétition détectée à l'intensité prévue : séance faite plus facile, ou capteur absent."; return res; }
     if (n < plan.n) warn.push(`${n}/${plan.n} répétitions`);
     // un seul bloc un peu court (≥ 75 %) avec ≥ 90 % du travail prévu fait : noté, mais pas pénalisé
-    const workPct = res.reps.reduce((t, x) => t + Math.min(x.dur, plan.repSec), 0) / (plan.n * plan.repSec) * 100, sr = res.reps.filter(x => x.dur < plan.repSec * 0.9);
+    const workPct = res.reps.reduce((t, x) => t + Math.min(x.dur, RS(x.i - 1)), 0) / (plan.rs ? plan.rs.reduce((a, b) => a + b, 0) : plan.n * plan.repSec) * 100, sr = res.reps.filter(x => x.dur < RS(x.i - 1) * 0.9);
     const note = [];
-    if (shortReps === 1 && sr[0].dur >= plan.repSec * 0.75 && workPct >= 90) note.push(`bloc ${sr[0].i} : ${fmtT(sr[0].dur)} au lieu de ${fmtT(plan.repSec)} (${Math.round(workPct)} % du travail fait)`);
+    if (shortReps === 1 && sr[0].dur >= RS(sr[0].i - 1) * 0.75 && workPct >= 90) note.push(`bloc ${sr[0].i} : ${fmtT(sr[0].dur)} au lieu de ${fmtT(RS(sr[0].i - 1))} (${Math.round(workPct)} % du travail fait)`);
     else if (shortReps) warn.push(`${shortReps} répétition${shortReps > 1 ? "s" : ""} écourtée${shortReps > 1 ? "s" : ""}`);
     // dernier bloc qui ralentit nettement par rapport aux autres
-    if (n >= 3) { const prev = mean(res.reps.slice(0, -1).map(x => x.v)), f = (1 - last.v / prev) * 100;
+    if (n >= 3 && !plan.tg) { const prev = mean(res.reps.slice(0, -1).map(x => x.v)), f = (1 - last.v / prev) * 100;
       if (f >= 4) warn.push(`dernier bloc nettement plus lent (${fmtV(last.v)})`); else if (f >= 2) note.push(`dernier bloc un peu plus lent (${fmtV(last.v)} contre ${fmtV(prev)})`); }
     const cible = pct >= 97 && pct <= 103 ? "cible tenue" : pct > 103 ? `+${Math.round(pct - 100)} % au-dessus de la cible` : `${Math.round(100 - pct)} % sous la cible`;
     if (pct < 97) warn.push("intensité sous la cible");
-    bits.push(`${n}/${plan.n} × ${fmtT(plan.repSec)} à ${fmtV(mean(res.reps.map(x => x.v)))} (${cible})`);
-    bits.push(`FC moyenne ${res.reps.map(x => Math.round(x.hr)).join(" → ")} bpm` + (n > 1 ? ` (${drift >= 0 ? "+" : ""}${drift.toFixed(1).replace(".", ",")} %, ${Math.abs(drift) <= 3 ? "stable" : drift <= 7 ? "dérive modérée" : "dérive marquée"})` : ""));
+    if (plan.tg) bits.push(`${n}/${plan.n} blocs : ${res.reps.map(x => `${fmtT(x.dur)} à ${fmtV(x.v)}`).join(" puis ")} (${cible})`);
+    else bits.push(`${n}/${plan.n} × ${fmtT(plan.repSec)} à ${fmtV(mean(res.reps.map(x => x.v)))} (${cible})`);
+    if (plan.tg) bits.push(`FC ${res.reps.map(x => `${Math.round(x.hr)} bpm (${Math.round(x.hrEnd)} en fin)`).join(" puis ")} · dérive dans les blocs ${drift.toFixed(1).replace(".", ",")} %`);
+    else bits.push(`FC moyenne ${res.reps.map(x => Math.round(x.hr)).join(" → ")} bpm` + (n > 1 ? ` (${drift >= 0 ? "+" : ""}${drift.toFixed(1).replace(".", ",")} %, ${Math.abs(drift) <= 3 ? "stable" : drift <= 7 ? "dérive modérée" : "dérive marquée"})` : ""));
     if (drift > 7) warn.push("dérive cardiaque marquée");
     // over-under : pics (fin des overs) et redescente dans les unders
     const OU = res.reps.filter(x => x.ou);
