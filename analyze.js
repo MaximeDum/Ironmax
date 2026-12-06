@@ -20,6 +20,16 @@
     let j = 0;
     for (let s = 0; s < T; s++) { while (j < t.length - 1 && t[j + 1] <= s) j++; const gap = j < t.length - 1 && t[j + 1] - t[j] > 3 && s > t[j] + 1;   // trou dans l'enregistrement (pause montre) : immobile, pas la dernière vitesse recopiée
       out.hr[s] = st.hr ? st.hr[j] : null; out.val[s] = gap ? 0 : (val[j] != null ? val[j] : 0); if (out.dist) out.dist[s] = st.distance[j] != null ? st.distance[j] : (s ? out.dist[s - 1] : 0); }
+    // Sauts GPS (sous un pont, le long des berges…) : la distance « rattrape » d'un coup des centaines de mètres alors que la vitesse
+    // de la montre reste normale. S'il y en a, la distance est reconstruite à partir de la vitesse (bornée à 7 m/s).
+    if (out.dist && !st.watts && st.speed) {
+      let n = 0, extra = 0;
+      let prevJ = -99;
+      for (let s = 1; s < T; s++) { const inc = out.dist[s] - out.dist[s - 1], v = out.val[s] || 0; if (inc > Math.max(10, 3 * v + 3)) { if (s - prevJ > 15) n++; prevJ = s; extra += inc - v; } }
+      if (n) { const raw = out.dist[T - 1]; let c = 0; const cum = new Array(T); for (let s = 0; s < T; s++) { c += Math.min(7, Math.max(0, out.val[s] || 0)); cum[s] = c; }
+        // on ne corrige que si l'écart est net (≥ 300 m et ≥ 4 %) : un GPS qui décroche puis rattrape sans rien inventer est laissé tel quel
+        if (raw - c > Math.max(300, 0.04 * raw)) { out.dist = cum; out.gps = { n, raw, fix: c }; } }
+    }
     return out;
   }
   // FC nettoyée : un point qui s'écarte de plus de 10 bpm de la médiane sur 15 s est remplacé par cette médiane (pics de capteur).
@@ -83,7 +93,7 @@
     // allure d'un passage = distance parcourue / temps en mouvement (comme Strava), plus juste que la moyenne de la vitesse lissée
     const spd = (x, y, ix) => { if (!isBike && r.dist && ix.length >= 30) { const d = r.dist[Math.min(y, r.dist.length) - 1] - r.dist[x]; if (d > 0) return d / ix.length; } return mean(ix.map(i => val[i])); };
     const fmtV = v => isBike ? Math.round(v) + " W" : pace(v);
-    const res = { reps: [], recs: [], sum: {}, verdict: "ok", comment: "" };
+    const res = { reps: [], recs: [], sum: {}, verdict: "ok", comment: "", gpsJ: r.gps || null };
     if (!val.some(v => v > 0)) {
       const h = hr.filter(x => x > 30), m = mean(h);
       res.sum = { avgHR: m };
@@ -130,6 +140,7 @@
         res.reps = [{ dur: zi.length, v: res.sum.avgV, hr: res.sum.avgHR, label: "Z2" }, { s: tempo.s, dur: tempo.dur, v: tempo.v, hr: tempo.hr, label: "Tempo" }];
         res.comment = `Z2 : ${fmtV(res.sum.avgV)} pour ${Math.round(res.sum.avgHR)} bpm · ${dTxt} · tempo final ${Math.round(tempo.dur / 60)}' à ${fmtV(tempo.v)}, ${Math.round(tempo.hr)} bpm${tempo.cool >= 2 ? ` · puis ${tempo.cool}' de retour au calme` : ""}.`;
       } else res.comment = `${fmtV(res.sum.avgV)} pour ${Math.round(res.sum.avgHR)} bpm de moyenne · ${dTxt}.`;
+      if (res.gpsJ) res.comment = res.comment.replace(/\.$/, "") + (res.gpsJ ? ` · distance corrigée : ${res.gpsJ.n} saut${res.gpsJ.n > 1 ? "s" : ""} GPS, ${(res.gpsJ.raw/1000).toFixed(1).replace(".", ",")} → ${(res.gpsJ.fix/1000).toFixed(1).replace(".", ",")} km` : "") + ".";
       return res;
     }
     // --- séance fractionnée
@@ -233,7 +244,7 @@
     res.verdict = warn.length ? "warn" : (margin || perfect) ? "up" : "ok";
     const concl = warn.length ? `À surveiller : ${warn.join(", ")}.` : margin ? "Séance maîtrisée avec de la marge : la cible pourra monter si ça se confirme." : perfect ? "Séance exécutée parfaitement : cible tenue, FC sous contrôle." : "Séance maîtrisée.";
     if (note.length) bits.push(note.join(" · "));
-    res.comment = bits.join(" · ") + ". " + concl + (res.gps ? " ⚠ " + res.gps.join(" ; ") + "." : "");
+    res.comment = bits.join(" · ") + (res.gpsJ ? ` · distance corrigée : ${res.gpsJ.n} saut${res.gpsJ.n > 1 ? "s" : ""} GPS, ${(res.gpsJ.raw/1000).toFixed(1).replace(".", ",")} → ${(res.gpsJ.fix/1000).toFixed(1).replace(".", ",")} km` : "") + ". " + concl + (res.gps ? " ⚠ " + res.gps.join(" ; ") + "." : "");
     return res;
   }
 
