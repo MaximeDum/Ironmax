@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.51"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.52"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2140,7 +2140,7 @@ const wLevel=pts=>{const l=pts.slice(-5);if(!l.length)return null;let s=0,w=0;l.
 function withHist(list){const first=list.filter(a=>!/^s/.test(String(a.id))).reduce((m,a)=>a.date<m?a.date:m,"9999");
   return list.concat(((DATA&&DATA.hist&&DATA.hist.acts)||[]).map(a=>Object.assign({},a,{date:a.start_date_local.slice(0,10),sp:sportOfA(a),hist:1})).filter(a=>a.date<first))}
 function recompute(){
-  {const r0=lsGet(LSK.raw,null);if(r0)runCalibrate(withHist((r0.acts||[]).filter(a=>a&&a.start_date_local).map(a=>Object.assign({},a,{date:a.start_date_local.slice(0,10),sp:sportOfA(a)}))))}
+  {const r0=lsGet(LSK.raw,null);if(r0)runCalibrate(withHist((r0.acts||[]).filter(a=>a&&a.start_date_local).map(a=>fixAct(Object.assign({},a,{date:a.start_date_local.slice(0,10),sp:sportOfA(a)})))))}
   const raw=lsGet(LSK.raw,null)||(DATA&&DATA.extra&&DATA.extra.length?{acts:[],well:[]}:null);if(!raw)return;
   const B=(DATA&&DATA.base)||null;
   const acts=mergeSplit(dedupe(withExtra(raw.acts||[]).filter(a=>a&&a.start_date_local).map(a=>fixAct(Object.assign({},a,{date:a.start_date_local.slice(0,10),sp:sportOfA(a)}))))).map(a=>Object.assign(a,{load:actLoad(a)}));
@@ -3040,7 +3040,7 @@ async function sessDetail(id){
   const an=ANA[a.id],x=hrAdjust(withClaude({id:a.id,date:a.date,sport:a.sp,out:outdoorRide(a),bike:BIKE[a.id]||null,reps:an&&an.reps,recs:an&&an.recs,crep:an&&an.crep,title:a.name,comment:an?an.comment:"",verdict:isJustified(a)?"just":an&&an.verdict,feel:feelLabel(a.id)}));
   const g=x.verdict?gradeOf(x):null,ps=plannedFor(a.date,a.sp,a);
   const st=(k,v)=>v?`<div><small>${k}</small><b>${v}</b></div>`:"";
-  const stats=`<div class="vg" style="grid-template-columns:repeat(3,1fr);margin-top:10px">${st("Durée",hm((a.moving_time||0)/60))}${st("Distance",a.distance?(a.sp==="nat"?Math.round(a.distance)+" m":frn((a.distance/1000).toFixed(1))+" km"):"")}${st(a.sp==="velo"?"Puissance (NP)":"Allure",intensTxt(a))}${st("FC moy. / max",a.average_heartrate?Math.round(a.average_heartrate)+" / "+(a.max_heartrate||"—"):"")}${st("Dénivelé",a.total_elevation_gain?Math.round(a.total_elevation_gain)+" m":"")}${st("Charge",a.icu_training_load?Math.round(a.icu_training_load):"")}</div>`;
+  const stats=`<div class="vg" style="grid-template-columns:repeat(3,1fr);margin-top:10px">${st("Durée",hm((a.moving_time||0)/60))}${st("Distance",a.distance?(a.sp==="nat"?Math.round(a.distance)+" m":frn((a.distance/1000).toFixed(1))+" km"+(a.gpsFix&&a.watchDist?` <small style="font-weight:500;color:var(--mut)">(GPS : ${frn((a.watchDist/1000).toFixed(1))})</small>`:"")):"")}${st(a.sp==="velo"?"Puissance (NP)":"Allure",intensTxt(a))}${st("FC moy. / max",a.average_heartrate?Math.round(a.average_heartrate)+" / "+(a.max_heartrate||"—"):"")}${st("Dénivelé",a.total_elevation_gain?Math.round(a.total_elevation_gain)+" m":"")}${st("Charge",a.icu_training_load?Math.round(a.icu_training_load):"")}</div>`;
   const sim=similarActs(a),e0=effOf(a),eA=sim.map(effOf).filter(v=>v),eM=eA.length?eA.reduce((p,q)=>p+q,0)/eA.length:null;
   const cmp=sim.length?`<div class="dc"><div class="dl">Comparaison${ps&&sim.byPlan?`<small>${esc(ps.title)} précédentes</small>`:"<small>séances de même sport et durée proche</small>"}</div>
     ${blocksCmpSvg(a,sim)}${ouOf(a.id)?blocksCmpSvg(a,sim.filter(q=>ouOf(q.id)),{reps:ouReps,title:"Over-under : pic de FC en fin de bloc",sub:"dernier over de chaque bloc · plus bas à la même puissance = progrès",tipPre:"pic "}):""}${cmpSvg(a,sim)}
