@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.54"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.55"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2352,7 +2352,8 @@ function adjustments(acts,eftp){
     else if(z.filter(a=>a.decoupling>8).length>=2)out.push({id:"z2-",k:"long",d:-5,u:"W",t:"Dérive cardiaque en endurance",x:"Dérive > 8 % sur 2 sorties : chaleur, hydratation ou fatigue",p:"−5 W sur les blocs de sortie longue"})}
   // Seuil course — règle de Maxime : on monte l'allure quand les 2 dernières séances de seuil sont validées
   // (tous les blocs complets à l'allure cible, FC cohérente : pas de dérive marquée, pas au-dessus de la FC attendue).
-  const sq=acts.filter(a=>a.sp==="course"&&ANA[a.id]&&ANA[a.id].reps&&ANA[a.id].reps.length>=2&&/seuil/i.test(ANA[a.id].title||"")&&!isJustified(a)).sort((a,b)=>a.date<b.date?1:-1).slice(0,2);
+  // Les seuils de semaine de récup (blocs raccourcis, frais) ne comptent pas : la montée se valide en semaine de charge.
+  const sq=acts.filter(a=>a.sp==="course"&&ANA[a.id]&&ANA[a.id].reps&&ANA[a.id].reps.length>=2&&/seuil/i.test(ANA[a.id].title||"")&&!isJustified(a)&&!dlOn(a.date)).sort((a,b)=>a.date<b.date?1:-1).slice(0,2);
   const okS=a=>{const an=ANA[a.id],S=an.sum||{};if(!(S.n>=S.N&&!S.shortReps&&S.pct>=97&&(S.drift==null||S.drift<=5)))return false;
     let e=null;try{e=hrExpect({date:a.date,sport:"course",reps:an.reps})}catch(x){}if(e){const w=e.filter(q=>!q.z2);if(w.length&&w.reduce((t,q)=>t+q.d,0)/w.length>2)return false}return true};
   if(sq.length===2&&sq.every(okS))out.push({id:"seuil+",k:"seuil",d:+.01,u:"%VMA",t:"Seuil course validé 2 fois de suite",x:`Tous les blocs à l'allure, FC cohérente (${sq.map(a=>fdate(a.date)).reverse().join(" et ")})`,p:"Allure seuil −4 s/km environ (+1 % de VMA)"});
