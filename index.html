@@ -162,7 +162,7 @@ textarea{width:100%;min-height:90px;background:var(--card2);color:var(--txt);bor
 .dlb{font-family:-apple-system,system-ui;font-size:11px;font-weight:700;background:rgba(78,168,255,.18);color:#4EA8FF;padding:3px 8px;border-radius:99px;vertical-align:4px}
 .sel{flex:1;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit;font-size:14px}.sx .ok{color:#3DDC84;font-weight:800}
 .sdet{padding:8px 10px 4px 56px}.srow{display:flex;gap:10px;padding:4px 0;font-size:13px;border-bottom:1px dashed var(--line)}.srow:last-child{border:0}
-.srow span{color:var(--mut);width:86px;flex:0 0 auto}.srow b{font-weight:600}
+.srow span{color:var(--mut);width:86px;flex:0 0 auto}.srow b{font-weight:600}.drl{display:block;margin-top:5px;font-size:12px;font-weight:700;color:var(--acc);padding:0}
 .rt{width:100%;margin-top:6px;border-collapse:collapse;font-size:12px}.rt th{text-align:left;color:var(--mut);font-weight:600;padding:2px 4px}.rt td{padding:2px 4px;border-top:1px solid var(--line)}.cm.w{border-left-color:#F5A524;background:rgba(245,165,36,.07)}
 .cm{margin:6px 0 0 56px;padding:8px 10px;border-left:3px solid #3DDC84;background:rgba(61,220,132,.07);border-radius:0 10px 10px 0;font-size:13px}
 .bk{margin-top:8px}.bk>span{font-family:var(--disp);font-weight:800;font-size:13px}.wchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
@@ -949,6 +949,7 @@ document.addEventListener("click",ev=>{
     case"night":UI.nightAsked=1;nightPopup();break;
     case"pw":UI.pw=+v;UI.openSes=null;render();window.scrollTo(0,0);break;
     case"ses":UI.openSes=UI.openSes===v?null:v;render();break;
+    case"drills":{const th=drillsOf(+v);$("#sheet").innerHTML=`<div class="grab"></div><h3 style="font-family:var(--disp);font-weight:800;font-size:21px;margin:2px 0">🏊 Éducatifs · ${esc(th.t)}</h3><div class="muted" style="font-size:13px">2×50 m de chacun, récup 15–20" · nage complète juste après en gardant la sensation</div>`+th.d.map(x=>`<div style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px"><b style="font-size:15px">${esc(x[0])}</b><div style="font-size:13.5px;margin-top:4px">${esc(x[1])}</div><div style="font-size:13px;color:var(--mut);margin-top:4px">→ ${esc(x[2])}</div></div>`).join("");$("#ov").classList.add("show");break}
     case"smore":{const [wn,uid]=v.split("|");sheetSession(wn,uid);break}
     case"sadd":{const [wn,d]=v.split("|");sheetAdd(wn,d);break}
     case"asport":{const [wn,d,k]=v.split("|");UI.addSport=k;sheetAdd(wn,d);break}
@@ -1315,7 +1316,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.57"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.58"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2429,7 +2430,7 @@ const DRILL_ROT=["glisse","rotation","appui","puissance"];
 function drillsOf(wk){const i=(((wk||12)-12)%4+4)%4;return DRILLS[DRILL_ROT[i]]}   // semaine 12 (14 déc.) = glisse
 function drillSteps(wk,n50){const th=drillsOf(wk),D=th.d;
   const plan=n50>=8?`2×50 m « ${D[0][0]} » · 2×50 m « ${D[1][0]} » · 2×50 m « ${D[2][0]} » · 2×50 m nage complète en gardant les sensations`:`2×50 m « ${D[0][0]} » · 2×50 m « ${D[1][0]} »`;
-  return [["Éducatifs · "+th.t,plan+" · récup 15–20\""]].concat(D.slice(0,n50>=8?3:2).map(x=>["« "+x[0]+" »",x[1]+" → "+x[2]]))}
+  return [["Éducatifs",plan+" · récup 15–20\"",{act:"drills",v:wk||12,l:th.t+" : le détail ›"}]]}
 function swimParts(txt,total){
   const parts=txt.split(" · ").map(t=>{const m=t.match(/^(\d+)\s*[×x]\s*(\d+)\s*m/),s=t.match(/^(\d+)\s*m/);return {t,n:m?+m[1]:1,d:m?+m[2]:s?+s[1]:0,set:!!m}});
   let mi=-1,best=0;parts.forEach((x,i)=>{if(x.d===0){mi=i;best=Infinity}else if(best!==Infinity&&x.set&&x.n*x.d>best){best=x.n*x.d;mi=i}});
@@ -2468,12 +2469,12 @@ function stepsBase(k,p,min,phase){
       {const npr=nutriPlan({d:"course",min},phase);const bm=p.blk?(blkMin(p.blk)||15):0,prog=/progress/i.test(p.blk||""),mpB=/allure (IM|marathon)/i.test(p.blk||"");return [["Endurance",hm(Math.max(20,min-bm))+" à "+Pr(.62,.68)+" · FC ≤ 140 bpm"]].concat(p.blk?[["Bloc final",p.blk+(prog?" : de "+Pc(.66)+" jusqu'à "+Pc(.72):mpB?" : "+Pm():" à "+Pc(/tempo/.test(p.blk)?.72:.66))]]:[]).concat(nut);}
     case"z2run":return [["Footing Z2",hm(min)+" à "+Pr(.62,.68)+" · FC ≤ 140 bpm"]];
     case"brickrun":return [["Transition","Dès la descente du vélo, en moins de 5' : chaussures, et c'est parti"],["Course",hm(min)+" à allure marathon : "+Pm()+" · FC ≤ 145 bpm"],["Les 5 premières minutes","Jambes lourdes et allure qui paraît rapide : c'est normal. Cadence courte et rapide (~175–180 pas/min), laisse l'allure venir"],["Nutrition","Une gorgée d'eau ou un demi-gel dans les 10 premières minutes si l'enchaînement dépasse 30'"]];
-    case"nat":{const v=(PLAN.swim||{})[p.var]||["Natation",""];if(p.light){const th=drillsOf(p.wk);return [["Séance",v[0]+" en version courte, tout au ressenti facile"],["Éducatif · "+th.t,"4×50 m « "+th.d[0][0]+" » : "+th.d[0][1]+" → "+th.d[0][2]],["Total",(p.m||"").toLocaleString("fr-FR")+" m"]]}
+    case"nat":{let v=(PLAN.swim||{})[p.var]||["Natation",""];if(p.light)v=[v[0]+" (version allégée, tout au ressenti facile)",v[1].replace(/à \d+(–\d+)?\/10/g,"facile")];
       {const parts=swimParts(v[1],p.m),out=[["Séance",v[0]]],th=drillsOf(p.wk);let dr=false;
         parts.forEach((x,i,A)=>{const m=x.t.match(/^(\d+)\s*×\s*50\s*m(\s*éducatifs)?$/);
           if(m&&i>0&&i<A.length-1&&!dr){dr=true;out.push(...drillSteps(p.wk,+m[1]));return}
           out.push([i===0?"Échauffement":i===A.length-1?"Retour au calme":x.main?"Bloc principal":"",x.t])});
-        if(!dr)out.push(["Technique · "+th.t,th===DRILLS.puissance?"au milieu du bloc, 2×200 m avec plaquettes (sangle du majeur seule), puis reprends sans en gardant la même prise d'eau":"pendant le bloc, 100 m sur deux en pensant à « "+th.d[0][0]+" » : "+th.d[0][2]]);
+        if(!dr)out.push(["Technique",th===DRILLS.puissance?"au milieu du bloc, 2×200 m avec plaquettes (sangle du majeur seule), puis reprends sans en gardant la même prise d'eau":"pendant le bloc, 100 m sur deux en pensant à « "+th.d[0][0]+" »",{act:"drills",v:p.wk||12,l:th.t+" : le détail ›"}]);
         return out.concat([["Total",(p.m||"").toLocaleString("fr-FR")+" m"],["Repère","4/10 facile · 6/10 modéré · 7–8/10 soutenu"]]);}}
     case"ow":return (p.m||0)<=1000?[["Eau libre",(p.m||"").toLocaleString("fr-FR")+" m sur le plan d'eau de course, en combinaison : repères, visée, entrée et sortie"]]:[["Natation continue",(p.m||"").toLocaleString("fr-FR")+" m en continu en piscine, au ressenti allure course (6/10) : la répétition de ton 3,8 km"],["Allure","régulière du début à la fin : note ton temps à chaque 1 000 m, l'écart entre le 1er et le dernier doit rester sous 1'"],["Option","combinaison en piscine (si autorisé) ou eau libre si un plan d'eau est accessible"]];
     case"muscuA":case"muscuB":{
@@ -2666,7 +2667,7 @@ function vProgramme(){
     list.forEach(s=>{const done=doneOn(s.date,s.d);const open=UI.openSes===w.n+"-"+s.uid;
       const miss=!done.length&&LIVE&&s.date<t&&!s.p.cancel;
       days+=`<div class="sx${open?" open":""}${miss?" miss":""}" data-act="ses" data-v="${w.n}-${s.uid}"><span class="slot">${SLOT_N[s.slot]}</span><span class="ic">${D_IC[s.d]}</span><span class="ti"${s.p.cancel?' style="opacity:.5;text-decoration:line-through"':""}><b>${esc(s.title)}${s.indoor?' <small style="color:var(--mut);font-weight:600">· Zwift</small>':""}${s.lt&&!/allég/i.test(s.title)?' <small style="color:#F5A524;font-weight:600">· allégée</small>':""}${s.added?' <i class="tag2">ajoutée</i>':s.moved?' <i class="tag2">déplacée</i>':""}</b><small>${s.min?hm(s.min):""}${mainTarget(s.k,s.p)?" · "+esc(mainTarget(s.k,s.p)):""}${miss?" · non faite":""}</small></span>${done.length?'<span class="ok">✓</span>':""}<span class="more" data-act="smore" data-v="${w.n}|${s.uid}">⋯</span></div>`;
-      if(open)days+=`<div class="sdet">${steps(s.k,s.p,s.min,w.phase).map(r=>`<div class="srow"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}</div>`;
+      if(open)days+=`<div class="sdet">${steps(s.k,s.p,s.min,w.phase).map(r=>`<div class="srow"><span>${esc(r[0])}</span><b>${esc(r[1])}${r[2]?`<button class="drl" data-act="${r[2].act}" data-v="${r[2].v}">${esc(r[2].l)}</button>`:""}</b></div>`).join("")}</div>`;
       done.forEach(x=>{const bike=s.d==="velo";const reps=1?"":(x.reps||[]).map((r,i)=>`<tr><td>R${i+1}</td><td>${toMMSS(r[0])}</td><td>${bike?Math.round(r[1])+" W":paceKm(r[1]*3.6)}</td><td>${r[2]} bpm</td><td>${x.recs&&x.recs[i]?"−"+x.recs[i][1]+" bpm/1'":""}</td></tr>`).join("");
         const gr=x.id!=null&&x.verdict?gradeOf(x):null;
         days+=`<div class="cm${x.verdict==="warn"?" w":""}"${x.id!=null?` data-act="sessdet" data-v="${x.id}" style="cursor:pointer"`:""}><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(x.title||"Séance faite")}</b>${x.id!=null?`<span style="white-space:nowrap;font-size:12px;font-weight:700;color:var(--acc)">${gr?esc(gr)+" · ":""}Détail ›</span>`:""}</div>${x.metrics?'<div class="muted" style="font-size:12px">'+esc(x.metrics)+'</div>':""}${x.comment?`<div style="margin-top:4px">${esc(x.comment)}</div>`:""}${repTable(x)}${reps?`<table class="rt"><tr><th></th><th>Durée</th><th>${bike?"Puiss.":"Allure"}</th><th>FC moy.</th><th>Récup</th></tr>${reps}</table>`:""}</div>`});
