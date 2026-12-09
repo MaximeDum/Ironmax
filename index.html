@@ -1315,7 +1315,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.56"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.57"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2421,11 +2421,11 @@ const DRILLS={
     ["Poings fermés","25 m poings fermés, puis 25 m mains ouvertes","sentir l'appui de l'avant-bras, pas seulement de la main"],
     ["Godille avant","bras tendus devant, petites « 8 » avec les mains, battements légers","sentir la pression de l'eau sur les paumes"],
     ["Coude haut","en nage normale, coude plus haut que la main au début de la traction, comme si tu passais le bras au-dessus d'un tonneau","attraper l'eau tôt avec tout l'avant-bras"]]},
-  eaulibre:{t:"Eau libre",d:[
-    ["Visée crocodile","toutes les 6 coups de bras, lève juste les yeux au-dessus de l'eau en début de traction, puis tourne la tête pour respirer","viser sans casser l'alignement ni freiner"],
-    ["Water-polo","4 coups de bras tête hors de l'eau, puis 4 en nage normale","renforcer la nuque et le haut du dos pour les visées"],
-    ["Départ rapide","15 m vite depuis l'arrêt (sans pousser au mur), puis 35 m facile","trouver ton rythme vite après un départ en groupe ou une bouée"]]}};
-const DRILL_ROT=["glisse","rotation","appui","eaulibre"];
+  puissance:{t:"Puissance (plaquettes)",d:[
+    ["Plaquettes, sangle du majeur seule","nage avec plaquettes en n'utilisant que la sangle du doigt du milieu (retire celle du poignet)","si la plaquette reste collée, ta main entre et tire bien droit ; si elle se décolle ou tourne, l'appui est de travers"],
+    ["Plaquettes + pull-buoy","bras seuls avec plaquettes et pull-buoy, sans battements","un appui puissant avec tout l'avant-bras et une rotation des hanches qui fait avancer"],
+    ["Sans plaquettes juste après","nage normale juste après les plaquettes, en cherchant la même prise d'eau","transférer la sensation d'appui à la nage sans matériel"]]}};
+const DRILL_ROT=["glisse","rotation","appui","puissance"];
 function drillsOf(wk){const i=(((wk||12)-12)%4+4)%4;return DRILLS[DRILL_ROT[i]]}   // semaine 12 (14 déc.) = glisse
 function drillSteps(wk,n50){const th=drillsOf(wk),D=th.d;
   const plan=n50>=8?`2×50 m « ${D[0][0]} » · 2×50 m « ${D[1][0]} » · 2×50 m « ${D[2][0]} » · 2×50 m nage complète en gardant les sensations`:`2×50 m « ${D[0][0]} » · 2×50 m « ${D[1][0]} »`;
@@ -2473,9 +2473,9 @@ function stepsBase(k,p,min,phase){
         parts.forEach((x,i,A)=>{const m=x.t.match(/^(\d+)\s*×\s*50\s*m(\s*éducatifs)?$/);
           if(m&&i>0&&i<A.length-1&&!dr){dr=true;out.push(...drillSteps(p.wk,+m[1]));return}
           out.push([i===0?"Échauffement":i===A.length-1?"Retour au calme":x.main?"Bloc principal":"",x.t])});
-        if(!dr)out.push(["Technique · "+th.t,"pendant le bloc, 100 m sur deux en pensant à « "+th.d[0][0]+" » : "+th.d[0][2]]);
+        if(!dr)out.push(["Technique · "+th.t,th===DRILLS.puissance?"au milieu du bloc, 2×200 m avec plaquettes (sangle du majeur seule), puis reprends sans en gardant la même prise d'eau":"pendant le bloc, 100 m sur deux en pensant à « "+th.d[0][0]+" » : "+th.d[0][2]]);
         return out.concat([["Total",(p.m||"").toLocaleString("fr-FR")+" m"],["Repère","4/10 facile · 6/10 modéré · 7–8/10 soutenu"]]);}}
-    case"ow":return [["Eau libre",(p.m||"").toLocaleString("fr-FR")+" m continu en combinaison, au ressenti allure course (6/10)"],["Technique","Lever la tête toutes les 6 coups de bras · départ groupé si possible"]];
+    case"ow":return (p.m||0)<=1000?[["Eau libre",(p.m||"").toLocaleString("fr-FR")+" m sur le plan d'eau de course, en combinaison : repères, visée, entrée et sortie"]]:[["Natation continue",(p.m||"").toLocaleString("fr-FR")+" m en continu en piscine, au ressenti allure course (6/10) : la répétition de ton 3,8 km"],["Allure","régulière du début à la fin : note ton temps à chaque 1 000 m, l'écart entre le 1er et le dernier doit rester sous 1'"],["Option","combinaison en piscine (si autorisé) ou eau libre si un plan d'eau est accessible"]];
     case"muscuA":case"muscuB":{
       const reps=p.light?"2 × 10 · charges −20 %":(phase==="Base 1"||phase==="Base 2")?"3–4 × 8–12 · tempo 3-1-1":"3 × 8–10 · sans aller à l'échec";
       return [["Format",reps]].concat((PLAN.muscu[k]||[]).map((e,i)=>[String(i+1),e]));}
