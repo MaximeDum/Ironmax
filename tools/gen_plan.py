@@ -6,8 +6,8 @@ F=255
 pw=lambda w: round(w/F,3)
 TPL={
 "Base 1":[("nat","nat","nat","Natation",0,"matin"),("ss","ss","velo","Sweet spot",0,"soir"),("mA","muscuA","muscu","Muscu A",1,"matin"),("tempo","tempo","velo","Z2 (+ touche de tempo)",1,"soir"),("seuil","seuil","course","Seuil course",2,"soir"),("mB","muscuB","muscu","Muscu B",3,"matin"),("ef","ef","velo","Endurance de force",3,"soir"),("long","long","velo","Sortie longue vélo",5,"matin"),("lrun","longrun","course","Sortie longue course",6,"matin")],
-"Base 2":[("nat","nat","nat","Natation",0,"matin"),("thr","thr","velo","Seuil vélo",0,"soir"),("mA","muscuA","muscu","Muscu A",1,"matin"),("tempo","tempo","velo","Z2 (+ touche de tempo)",1,"soir"),("seuil","seuil","course","Seuil course",2,"soir"),("mB","muscuB","muscu","Muscu B",3,"matin"),("ef","ef","velo","Endurance de force",3,"soir"),("long","long","velo","Sortie longue vélo",5,"matin"),("lrun","longrun","course","Sortie longue course",6,"matin")],
-"Build":[("nat","nat","nat","Natation",0,"matin"),("ss","ss","velo","Sweet spot",0,"soir"),("mA","muscuA","muscu","Muscu A (allégée)",1,"matin"),("im","im","velo","Allure Ironman",1,"soir"),("seuil","seuil","course","Seuil course",2,"soir"),("mB","muscuB","muscu","Muscu B (allégée)",3,"matin"),("nat2","nat","nat","Natation 2",3,"midi"),("mp","marathon","course","Allure marathon",4,"soir"),("long","brick","velo","Sortie longue + enchaînement",5,"matin"),("lrun","longrun","course","Sortie longue course",6,"matin")],
+"Base 2":[("nat","nat","nat","Natation",0,"matin"),("thr","thr","velo","Seuil vélo",0,"soir"),("mA","muscuA","muscu","Muscu A",1,"matin"),("tempo","tempo","velo","Z2 (+ touche de tempo)",1,"soir"),("seuil","seuil","course","Seuil course",2,"soir"),("mB","muscuB","muscu","Muscu B",3,"matin"),("ef","ef","velo","Endurance de force",3,"soir"),("frun","z2run","course","Footing Z2 (midi)",4,"midi"),("long","long","velo","Sortie longue vélo",5,"matin"),("lrun","longrun","course","Sortie longue course",6,"matin")],
+"Build":[("nat","nat","nat","Natation",0,"matin"),("ss","ss","velo","Sweet spot",0,"soir"),("mA","muscuA","muscu","Muscu A (allégée)",1,"matin"),("im","im","velo","Allure Ironman",1,"soir"),("seuil","seuil","course","Seuil course",2,"soir"),("mB","muscuB","muscu","Muscu B (allégée)",3,"matin"),("nat2","nat","nat","Natation 2",3,"midi"),("mp","marathon","course","Allure marathon",4,"midi"),("long","brick","velo","Sortie longue + enchaînement",5,"matin"),("lrun","longrun","course","Sortie longue course",6,"matin")],
 "Spécifique":[("nat","nat","nat","Natation",0,"matin"),("ss","ss","velo","Sweet spot (rappel)",0,"soir"),("mA","muscuA","muscu","Muscu A (entretien)",1,"matin"),("im","im","velo","Allure Ironman",1,"soir"),("seuil","seuil","course","Seuil course",2,"soir"),("mB","muscuB","muscu","Muscu B (entretien)",3,"matin"),("ow","ow","nat","Natation continue (piscine)",3,"midi"),("z2run","z2run","course","Footing Z2",4,"soir"),("long","sim","velo","Simulation de course",5,"matin"),("lrun","longrun","course","Sortie longue course",6,"matin")],
 "Affûtage":[("nat","nat","nat","Natation",0,"matin"),("mA","muscuA","muscu","Muscu légère",1,"matin"),("im","im","velo","Rappels allure IM",1,"soir"),("mp","marathon","course","Rappels allure marathon",2,"soir"),("ow","ow","nat","Natation continue (piscine)",3,"midi"),("long","long","velo","Sortie vélo",5,"matin"),("lrun","longrun","course","Footing",6,"matin")],
 }
@@ -52,16 +52,18 @@ def base2_retest():
 def base2(j,dl,n):
     if dl: return base2(min(j,6),False,n)
     c=B2[j];t=c["thr"]
-    return [NAT(*c["nat"]),S("thr",75 if t[1]<1 else 70,None,sets=t[0],w=t[1],rec=t[2],alt=VO2(t[3])),S("mA",60),S("tempo",75,None,tempo=c["tempo"],w=.82),S("seuil",60,None,sets=c["seuil"][0],v=c["seuil"][1],rec=c["seuil"][2]),S("mB",60),S("ef",75,None,sets=c["ef"][0],w=c["ef"][1],rec="4'",rpm="65–70"),S("long",c["long"][0],None,z2=.70,blocks=c["long"][1],w=c["long"][2]),S("lrun",c["lrun"][0],None,v=.66,blk=c["lrun"][1])]
+    ss=[NAT(*c["nat"]),S("thr",75 if t[1]<1 else 70,None,sets=t[0],w=t[1],rec=t[2],alt=VO2(t[3])),S("mA",60),S("tempo",75,None,tempo=c["tempo"],w=.82),S("seuil",60,None,sets=c["seuil"][0],v=c["seuil"][1],rec=c["seuil"][2]),S("mB",60),S("ef",75,None,sets=c["ef"][0],w=c["ef"][1],rec="4'",rpm="65–70"),S("long",c["long"][0],None,z2=.70,blocks=c["long"][1],w=c["long"][2]),S("lrun",c["lrun"][0],None,v=.66,blk=c["lrun"][1])]
+    if n>=15: ss.append(S("frun",40,"Footing Z2 (midi)",v=.66))
+    return ss
 # --- Build : sweet spot en 2 vagues, allure IM qui s'allonge, enchaînements ---
 BU=[ # ss(sets,w,ou) im(sets,w,min) long(min,blocks,brick) seuil(sets,v) mp(sets,min) lrun(min,blk) nat,nat2
- dict(ss=("3×20'",.90,None),im=("2×30'",.75,105),long=(270,"2×45'","20'"),seuil=("3×10'",.86),mp=("3×10'",50),lrun=(105,"20' tempo en fin de sortie"),nat=(2,2800),nat2=(3,3000)),
- dict(ss=("3×25'",.90,None),im=("2×35'",.75,110),long=(285,"2×50'","25'"),seuil=("4×8'",.88),mp=("3×12'",55),lrun=(110,"3×8' allure marathon"),nat=(4,2800),nat2=(3,3000)),
- dict(ss=("2×40'",.88,None),im=("2×40'",.75,120),long=(300,"2×60'","30'"),seuil=("3×12'",.86),mp=("3×15'",60),lrun=(120,"3×10' allure marathon"),nat=(1,2800),nat2=(3,3200)),
- dict(ss=("4×15' en sur-sous (3' / 2')",None,(.95,.85)),im=("2×45'",.75,120),long=(300,"2×60'","30'"),seuil=("5×6'",.89),mp=("3×15'",60),lrun=(120,"25' tempo en fin de sortie"),nat=(2,3000),nat2=(3,3200)),
- dict(ss=("3×20'",.93,None),im=("3×30'",.75,125),long=(315,"2×70'","35'"),seuil=("3×12'",.87),mp=("2×25'",65),lrun=(125,"3×15' allure marathon"),nat=(4,3000),nat2=(3,3400)),
- dict(ss=("2×30'",.93,None),im=("2×50'",.75,130),long=(330,"2×75'","40'"),seuil=("3×15'",.86),mp=("2×30'",70),lrun=(135,"2×20' allure marathon"),nat=(2,3000),nat2=(3,3500)),
- dict(ss=("3×15'",.93,None),im=("2×40'",.75,115),long=(300,"2×60'","30'"),seuil=("4×8'",.88),mp=("3×15'",60),lrun=(120,"20' tempo en fin de sortie"),nat=(1,2800),nat2=(3,3200)),
+ dict(ss=("3×20'",.90,None),im=("2×30'",.75,105),long=(270,"2×45'","20'"),seuil=("3×10'",.86),mp=("3×10'",50),lrun=(110,"20' tempo en fin de sortie"),nat=(2,2800),nat2=(3,3000)),
+ dict(ss=("3×25'",.90,None),im=("2×35'",.75,110),long=(285,"2×50'","25'"),seuil=("4×8'",.88),mp=("3×12'",55),lrun=(120,"3×8' allure marathon"),nat=(4,2800),nat2=(3,3000)),
+ dict(ss=("2×40'",.88,None),im=("2×40'",.75,120),long=(300,"2×60'","30'"),seuil=("3×12'",.86),mp=("3×15'",60),lrun=(130,"3×10' allure marathon"),nat=(1,2800),nat2=(3,3200)),
+ dict(ss=("4×15' en sur-sous (3' / 2')",None,(.95,.85)),im=("2×45'",.75,120),long=(300,"2×60'","30'"),seuil=("5×6'",.89),mp=("3×15'",60),lrun=(135,"25' tempo en fin de sortie"),nat=(2,3000),nat2=(3,3200)),
+ dict(ss=("3×20'",.93,None),im=("3×30'",.75,125),long=(315,"2×70'","35'"),seuil=("3×12'",.87),mp=("2×25'",65),lrun=(150,"3×15' allure marathon"),nat=(4,3000),nat2=(3,3400)),
+ dict(ss=("2×30'",.93,None),im=("2×50'",.75,130),long=(330,"2×75'","40'"),seuil=("3×15'",.86),mp=("2×30'",70),lrun=(140,"2×20' allure marathon"),nat=(2,3000),nat2=(3,3500)),
+ dict(ss=("3×15'",.93,None),im=("2×40'",.75,115),long=(300,"2×60'","30'"),seuil=("4×8'",.88),mp=("3×15'",60),lrun=(150,"20' tempo en fin de sortie"),nat=(1,2800),nat2=(3,3200)),
 ]
 def build(j,dl,n):
     if dl: return build(min(j,6),False,n)
@@ -147,7 +149,8 @@ for i in range(33):
     for lst,lab in ((ss,"s"),(sd,"sd")):
         if lst is None: continue
         ids=[x["id"] for x in lst]
-        assert set(ids)==want and len(ids)==len(set(ids)),(n,lab,sorted(want-set(ids)),sorted(set(ids)-want))
+        w2=want-({"frun"} if "frun" not in ids else set())
+        assert set(ids)==w2 and len(ids)==len(set(ids)),(n,lab,sorted(w2-set(ids)),sorted(set(ids)-want))
     disc={"velo":0,"course":0,"nat":0,"muscu":0}
     for s in ss: disc[tpl[s["id"]][2]]+=s["min"]/60
     w={"n":n,"start":str(st),"phase":ph,"deload":dl,"note":note,"test":test,"h":round(sum(disc.values()),1),"disc":{k:round(v,1) for k,v in disc.items()},"s":ss}
