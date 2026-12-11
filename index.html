@@ -1316,7 +1316,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.58"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.59"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -3471,6 +3471,8 @@ function runIntro(){
   el.addEventListener("click",()=>{close()});
   raf=requestAnimationFrame(frame);
 }
+/* ramp test 11/12/2026 : FTP 255 → 275 W (une seule fois, garde l'historique) */
+if(!lsGet("ironmax.mig.ftp275",0)){if(+INP.ftp<275){const o=INP.ftp;INP.ftp=275;lsSet(LSK.inp,INP);INH.unshift({d:"2026-12-11",k:"ftp",old:o,v:275,why:"Ramp test 11/12 : meilleure minute 386 W (Zwift : 289) → 275 W retenus (profil explosif, recoupé avec la FC)"});INH=INH.slice(0,40);lsSet(LSK.inp+".hist",INH)}lsSet("ironmax.mig.ftp275",1)}
 loadData();loadPlan();
 render();
 runIntro();
