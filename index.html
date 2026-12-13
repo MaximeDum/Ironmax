@@ -1316,7 +1316,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.60"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.61"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2438,6 +2438,10 @@ function swimParts(txt,total){
   if(M.d===0)M.t=M.t.replace(/^bloc continu/,`${rest.toLocaleString("fr-FR")} m en continu,`).replace(/^bloc/,`${rest.toLocaleString("fr-FR")} m`);
   else{const n=Math.max(1,Math.round(rest/M.d));M.n=n;M.t=M.t.replace(/^\d+\s*[×x]\s*\d+\s*m/,`${n}×${M.d} m`)}
   return parts}
+function setsMin(p){/* durée du contenu : 10' échauffement + blocs + récups + 10' de fin */
+  const m=String(p.sets||"").match(/(\d+)\s*×\s*(\d+)\s*['’]/);if(!m)return 0;
+  const r=String(p.rec||"").match(/(\d+)\s*['’]\s*(\d+)?/);const rec=r?+r[1]+(r[2]?+r[2]/60:0):0;
+  return Math.round(20+(+m[1])*(+m[2])+(+m[1]-1)*rec)}
 function stepsBase(k,p,min,phase){
   const np=nutriPlan({d:["long","brick","sim"].includes(k)?"velo":"course",min},phase);
   const fmtT=m=>m>=60?Math.floor(m/60)+"h"+pad(m%60):m+"'";
@@ -2448,7 +2452,10 @@ function stepsBase(k,p,min,phase){
       if(p.test==="FTP"||p.test==="RAMP")return stepsBase(p.test==="RAMP"?"ramp":"test",p,min);
       if(p.ou)return [["Échauffement","10' progressif"],["Corps de séance",p.sets+" en alternant "+(p.oud||[3,2])[0]+"' à "+Wt(p.ou[0],k)+" W et "+(p.oud||[3,2])[1]+"' à "+Wt(p.ou[1],k)+" W"+(p.rpm?" · "+p.rpm+" rpm":"")+" · récup "+p.rec+" Z1"],["Fin de séance","5' Z2 + 5' souple (récup du dernier bloc comprise)"]];
       if(!p.sets)return [["Endurance",hm(min)+" à "+Wr(.62,.70,"tempo")]];
-      return [["Échauffement","10' progressif"],["Corps de séance",p.sets+" à "+Wt(p.w,k)+" W"+(p.rpm?" · "+p.rpm+" rpm":"")+" · récup "+p.rec+" à "+Wt(.55,k)+" W"],["Fin de séance","5' Z2 + 5' souple (récup du dernier bloc comprise)"]];
+      {const st=[["Échauffement","10' progressif"],["Corps de séance",p.sets+" à "+Wt(p.w,k)+" W"+(p.rpm?" · "+p.rpm+" rpm":"")+" · récup "+p.rec+" à "+Wt(.55,k)+" W"]];
+      /* complète avec du Z2 pour que le détail corresponde à la durée prévue */
+      const gap=min-setsMin(p);if(gap>=5)st.push(["Z2",gap+"' à "+Wr(.62,.70,"tempo")+" (après les blocs)"]);
+      st.push(["Fin de séance","5' Z2 + 5' souple (récup du dernier bloc comprise)"]);return st}
     case"tempo":
       return p.tempo?[["Échauffement","10' progressif"],["Z2",Math.max(20,Math.round(min-20-(zMin(p.tempo)||10)))+"' à "+Wr(.64,.70,"tempo")],["Tempo",p.tempo+" à "+Wt(p.w,"tempo")+" W"],["Fin de séance","5' Z2 + 5' souple (récup du dernier bloc comprise)"]]:[["Z2 facile",hm(min)+" à "+Wt(p.w,"tempo")+" W max · cadence libre"]];
     case"long":case"brick":case"sim":{const phase=arguments[3];

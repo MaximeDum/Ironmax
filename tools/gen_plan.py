@@ -151,6 +151,15 @@ for i in range(33):
         ids=[x["id"] for x in lst]
         w2=want-({"frun"} if "frun" not in ids else set())
         assert set(ids)==w2 and len(ids)==len(set(ids)),(n,lab,sorted(w2-set(ids)),sorted(set(ids)-want))
+    # durée affichée ≥ contenu réel des séances à blocs (10' + blocs + récups + 10') ; l'app complète en Z2 si la durée est plus longue
+    for lst in (ss,sd):
+        for x in (lst or []):
+            q=x["p"]
+            if n>=12 and x["id"] in ("ss","thr","ef","im") and q.get("sets") and not q.get("test"):
+                m=_re.search(r"(\d+)\s*×\s*(\d+)\s*['’]",q["sets"]);r=_re.search(r"(\d+)\s*['’]\s*(\d+)?",q.get("rec",""))
+                if m:
+                    rec=(int(r.group(1))+(int(r.group(2))/60 if r.group(2) else 0)) if r else 0
+                    x["min"]=max(x["min"],round(20+int(m.group(1))*int(m.group(2))+(int(m.group(1))-1)*rec))
     disc={"velo":0,"course":0,"nat":0,"muscu":0}
     for s in ss: disc[tpl[s["id"]][2]]+=s["min"]/60
     w={"n":n,"start":str(st),"phase":ph,"deload":dl,"note":note,"test":test,"h":round(sum(disc.values()),1),"disc":{k:round(v,1) for k,v in disc.items()},"s":ss}
