@@ -1319,7 +1319,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.69"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.70"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2234,7 +2234,7 @@ function recompute(){
   if(useB)Object.keys(gains).forEach(k=>{if(gains[k]==null)gains[k]=B.gains[k]});
   const effScore=k=>{if(useB&&win.filter(a=>a.sp===k).length<4)return B.eff[k];const g=gains[k];if(g==null)return 15;const e=expG[k]*weeksIn/5;if(e<=0)return 15;const r=g/e;return clamp(r>=1?15+(r-1)*4:10+5*r,8,17)};
   const t0=new Date("2026-09-27").getTime(),t1=new Date("2027-06-27").getTime(),tn=Date.now();const u=(tn-t0)/(t1-t0);
-  const expFTP=255+(280-255)*u,expVMA=15.0+(17.0-15.0)*u,expCSS=125-(125-110)*u;
+  const expFTP=255+(295-255)*u,expVMA=15.0+(17.0-15.0)*u,expCSS=125-(125-110)*u;
   const trajScore=pctDiff=>clamp(pctDiff>=0?15+pctDiff:15+1.5*pctDiff,5,20);
   const traj={velo:trajScore((INP.ftp/expFTP-1)*100),course:0,nat:0};
   const planScore=k=>{if(!planH[k])return 18;const r=doneH[k]/planH[k];return clamp(r<=1.1?20*Math.min(1,r):20-(r-1.1)*20,0,20)};
@@ -2273,9 +2273,9 @@ function recompute(){
     const lr=Math.max(0,...runs(in42).map(x=>x.min)),rd=Math.max(0,...in42.filter(x=>x.d==="velo"&&["long","brick","sim"].includes(x.k)).map(x=>x.min));
     const wks=Math.min(4,(ms-p0)/(7*864e5));
     return {longRun:lr*60/pace,longRide:rd/60,km4w:runs(in28).reduce((t,x)=>t+x.min,0)*60/pace/Math.max(1,wks)}};
-  const expAt=ms=>{const uu=clamp((ms-T0)/(TR-T0),0,1),up=clamp((ms-T0)/(TP-T0),0,1);const e={ftp:255+25*uu,longRide:3+2.5*up,p140:340-40*uu,longRun:14+16*up,km4w:25+20*up,ctl:58+(INP.ctlTarget-58)*up,swim:130-4*uu};
+  const expAt=ms=>{const uu=clamp((ms-T0)/(TR-T0),0,1),up=clamp((ms-T0)/(TP-T0),0,1);const e={ftp:255+40*uu,longRide:3+2.5*up,p140:340-40*uu,longRun:14+16*up,km4w:25+20*up,ctl:58+(INP.ctlTarget-58)*up,swim:130-4*uu};
     const v=planVol(ms,e.p140*1.03);if(v){if(v.longRun>0)e.longRun=v.longRun;if(v.longRide>0)e.longRide=v.longRide;if(v.km4w>0)e.km4w=v.km4w}return e};
-  const partsAt=m=>({velo:.7*lin(m.ftp,215,280)+.3*lin(m.longRide,2,5.5),course:.5*lin(-m.p140,-370,-300)+.25*lin(m.longRun,10,30)+.25*lin(m.km4w,15,45),nat:lin(-m.swim,-150,-126),end:lin(m.ctl,42,INP.ctlTarget)});
+  const partsAt=m=>({velo:.7*lin(m.ftp,215,295)+.3*lin(m.longRide,2,5.5),course:.5*lin(-m.p140,-370,-300)+.25*lin(m.longRun,10,30)+.25*lin(m.km4w,15,45),nat:lin(-m.swim,-150,-126),end:lin(m.ctl,42,INP.ctlTarget)});
   const capAt=ms=>{const p=partsAt(expAt(ms));return (.35*p.velo+.3*p.course+.1*p.nat+.25*p.end)*100};
   const exp=expAt(tn),expP=partsAt(exp);
   // FTP estimée : sweet spot tenu à FC normale (puissance des répétitions ÷ 0,90), sinon eFTP Intervals.icu, sinon estimation du socle
@@ -2285,8 +2285,10 @@ function recompute(){
   cand.sort((a,b)=>a-b);
   const ftpEst=cand.length>=2?cand[Math.floor(cand.length/2)]:(eftp0?eftp0:(B&&B.ftpEst&&(Date.now()-new Date(B.asof).getTime())<42*864e5?B.ftpEst:INP.ftp));
   const ftpSrc=cand.length>=2?"blocs sweet spot / seuil récents":eftp0?"eFTP Intervals.icu":(B&&B.ftpEst?"estimation du socle":"test");
-  const ftpLvl=Math.round(ftpEst);
-  const bikeV=.7*lin(ftpLvl,215,280)+.3*lin(longRide,2,5.5);
+  /* un test récent (≤ 8 semaines) fait foi : le niveau retenu est le plus haut du test et de l'estimation des séances */
+  const ftpTH=INH.find(h=>h.k==="ftp"&&h.d>=dkey(new Date(Date.now()-56*864e5))),ftpSes=Math.round(ftpEst);
+  const ftpLvl=ftpTH?Math.max(+INP.ftp,ftpSes):ftpSes;const ftpSrcL=ftpTH&&+INP.ftp>=ftpSes?"test du "+fdate(ftpTH.d).replace(/\.$/,""):ftpSrc;
+  const bikeV=.7*lin(ftpLvl,215,295)+.3*lin(longRide,2,5.5);
   const runV=.5*lin(-p140,-370,-300)+.25*lin(longRun,10,30)+.25*lin(km4w,15,45);
   const parts=[{n:"Vélo (FTP + endurance)",w:.35,v:bikeV,e:expP.velo},{n:"Course (prépa marathon)",w:.30,v:runV,e:expP.course},{n:"Natation",w:.10,v:lin(-swimPace,-150,-126),e:expP.nat},{n:"Endurance (charge de fond)",w:.25,v:lin(L.ctl,42,INP.ctlTarget),e:expP.end}];
   traj.course=trajScore((exp.p140/p140-1)*100);
@@ -2317,7 +2319,7 @@ function recompute(){
     note:{global:+global2.toFixed(1),disc},
     fatigue:{v:fnow,series:fser,atl:Math.round(L.atl),ctl:Math.round(L.ctl),form:Math.round(L.ctl-L.atl),sleep:avgW("sleepSecs")?hm(avgW("sleepSecs")/60):"—",sleepScore:avgW("sleepScore")?Math.round(avgW("sleepScore")):"—",hrv:avgW("hrv")?Math.round(avgW("hrv")):"—",hrvBase:(useBS||hrvKeys.length<5)&&BS?BS.hrvBase:hrvKeys.length?Math.round(hrvKeys.slice(-28).reduce((a,k)=>a+well[k].hrv,0)/Math.min(28,hrvKeys.length)):"—",sleepSrc:useBS?"socle du 11 nov. ("+nightsN+" nuit"+(nightsN>1?"s":"")+" Intervals)":nightsN+" nuits Intervals",ans:null,ansLow3:false,highDays,rhr:avgW("restingHR")?Math.round(avgW("restingHR")):"—"},
     cap:{v:capV,vsTraj,parts:parts.map(p=>({n:p.n,v:Math.round(p.v*100),e:Math.round(p.e*100)})),expNow:Math.round(capAt(tn)),est:{total:hm(tot),swim:hm(swimMin),t:"0h10",bike:hm(bikeMin),run:hm(runMin)},estN:estNow,cur:curM,expM:exp,expEnd:expAt(TR),target:"11h30",real,plan:planLine,marks:(DATA&&DATA.cap&&DATA.cap.marks)||[]},
-    physio:{ftp:INP.ftp,ftpEst:ftpLvl+" W",wkg:+(INP.ftp/INP.weight).toFixed(1),vma:INP.vma,vo2:Math.round(INP.vma*3.5),nextTest:nextTest()},
+    physio:{ftp:INP.ftp,ftpEst:ftpSes+" W (séances)",wkg:+(INP.ftp/INP.weight).toFixed(1),vma:INP.vma,vo2:Math.round(INP.vma*3.5),nextTest:nextTest()},
     week:wkNow?{plannedH:+weekSessions(wkNow).filter(s=>!s.p.cancel).reduce((a,s)=>a+(s.min||0)/60,0).toFixed(1),doneH:+doneWeek.toFixed(1),keyMissed:[],elapsed:(Date.now()-new Date(wkNow.start+"T00:00:00"))/(7*864e5)}:null,
     dup:{ratioMedian:null},acts:acts.slice(-60),eftp};
   LIVE.adjust=adjustments(acts,eftp);
@@ -2331,7 +2333,7 @@ function recompute(){
   const rows=[],fr=x=>String(x).replace(".",","),hhm=x=>Math.floor(x)+"h"+pad(Math.round(x%1*60)),sg=x=>(x>=0?"+":"−")+fr(Math.abs(x));
   const row=(i,e,r,ratio,lo,hi,goal,delta)=>rows.push({i,exp:e,real:r,goal,delta,s:ratio>=hi?"up":ratio>=lo?"ok":"warn",t:ratio>=hi?"En avance":ratio>=lo?"Dans les temps":"En retard"});
   row("Volume depuis le "+fdate(blk.from),Math.round(pTot)+" h",Math.round(dTot)+" h",vr,.9,1.1,"",sg(Math.round(dTot-pTot))+" h");
-  row("🚴 FTP estimée",Math.round(exp.ftp)+" W",ftpLvl+" W",ftpLvl/exp.ftp,.98,1.02,"280 W · test : "+INP.ftp+" W · source : "+ftpSrc,sg(Math.round(ftpLvl-exp.ftp))+" W");
+  row("🚴 FTP",Math.round(exp.ftp)+" W",ftpLvl+" W",ftpLvl/exp.ftp,.98,1.02,"295 W · test : "+INP.ftp+" W · séances : "+ftpSes+" W · source : "+ftpSrcL,sg(Math.round(ftpLvl-exp.ftp))+" W");
   const expKmh=30*Math.cbrt(.75*exp.ftp/210)*Math.pow(81/(INP.weight||81),.1)*(.85+.15*lin(exp.longRide,2,5.5));
   row("🚴 Vitesse Ironman estimée",fr(expKmh.toFixed(1))+" km/h",fr(bikeKmh.toFixed(1))+" km/h",bikeKmh/expKmh,.99,1.01,"30 km/h (6h00)",sg((bikeKmh-expKmh).toFixed(1))+" km/h");
   row("🚴 Plus longue sortie (6 sem.)",hhm(exp.longRide),hhm(longRide),longRide/exp.longRide,.9,1.1,"5h30 fin mai",sg(Math.round((longRide-exp.longRide)*60))+" min");
@@ -2355,7 +2357,7 @@ function recompute(){
   {const used=new Set();miss.sort((a,b)=>a.d<b.d?-1:1);for(let i=miss.length-1;i>=0;i--){const x=miss[i];   // séance faite le jour même ou décalée d'un jour = faite
     const a=acts.find(a=>a.sp===x.sp&&!used.has(a.id)&&Math.abs((new Date(a.date)-new Date(x.d))/864e5)<=1);if(a){used.add(a.id);miss.splice(i,1)}}}
   const c14=days.length>14?days[days.length-15].ctl:null;
-  LIVE.vpCtx={blk:blk.n,from:blk.from,doneH,planH,ftpSrc,ftp:ftpLvl,longRide,longRun,km4w,ctl:L.ctl,atl:L.atl,highDays,
+  LIVE.vpCtx={blk:blk.n,from:blk.from,doneH,planH,ftpSrc:ftpSrcL,ftpSes,ftp:ftpLvl,longRide,longRun,km4w,ctl:L.ctl,atl:L.atl,highDays,
     rides:top(ridesAll.filter(r=>r.date>=d42),r=>r.h,3),runs:top(runsAll.filter(r=>r.date>=d42),r=>r.km,3),kmW,z2:z2L,ss:ssL.slice(-4),miss,c14,expCtl14:expAt(tn-14*864e5).ctl,expCtl:exp.ctl};
   lsSet(LSK.live,LIVE);
 }
@@ -2384,7 +2386,9 @@ function adjustments(acts,eftp){
   if(eftp&&eftp>=INP.ftp*1.03)out.push({id:"ftp",k:"ftp",d:Math.round(eftp),u:"FTP",t:"FTP estimée en hausse",x:`eFTP Intervals.icu à ${Math.round(eftp)} W sur 30 jours (FTP actuelle ${INP.ftp} W)`,p:`Passer la FTP à ${Math.round(eftp)} W (ou attendre le prochain test)`});
   // ramp test récent : nouvelle FTP à valider
   {const rt=Object.values(ANA).filter(v=>v&&v.sum&&v.sum.ramp&&v.date>=dkey(new Date(Date.now()-14*864e5))).sort((p,q)=>p.date<q.date?1:-1)[0];
-    if(rt&&Math.abs(rt.sum.ramp.ftp-INP.ftp)>=2)out.push({id:"ftp-ramp-"+rt.date,k:"ftp",d:rt.sum.ramp.ftp,u:"FTP",src:"ramp test",t:`Ramp test du ${fdate(rt.date)} : FTP ${rt.sum.ramp.ftp} W`,x:`Meilleure minute ${rt.sum.ramp.p1} W × 75 % (FTP actuelle ${INP.ftp} W). Toutes tes zones et puissances cibles suivront.`,p:`FTP → ${rt.sum.ramp.ftp} W`})}
+    /* déjà tranché : FTP modifiée à la date du test ou après (ex. 275 W retenus au lieu des 289 W bruts) */
+    const decided=rt&&INH.some(h=>h.k==="ftp"&&h.d>=rt.date);
+    if(rt&&!decided&&Math.abs(rt.sum.ramp.ftp-INP.ftp)>=2)out.push({id:"ftp-ramp-"+rt.date,k:"ftp",d:rt.sum.ramp.ftp,u:"FTP",src:"ramp test",t:`Ramp test du ${fdate(rt.date)} : FTP ${rt.sum.ramp.ftp} W`,x:`Meilleure minute ${rt.sum.ramp.p1} W × 75 % (FTP actuelle ${INP.ftp} W). Toutes tes zones et puissances cibles suivront.`,p:`FTP → ${rt.sum.ramp.ftp} W`})}
   // rappels datés (options laissées à Maxime) : « C'est noté » les retire, « Plus tard » les repousse d'une semaine
   const REM=[{id:"rem-run",from:"2027-01-04",t:"Rappel : ajouter un footing Z2",x:"Le build (22 févr.) passe à 4 courses par semaine. Un 3e footing facile dès maintenant rend la marche moins haute pour les tendons et le genou.",p:"Ajoute 40–45' à FC ≤ 140 bpm, le mardi ou le vendredi"},
     {id:"rem-swim",from:"2027-01-18",t:"Rappel : 2e séance de natation",x:"Une seule natation par semaine jusqu'au build : une 2e séance courte aide à préparer les 3,8 km.",p:"Ajoute 30–40' facile (technique ou continu) dans la semaine"}];
@@ -2961,7 +2965,7 @@ function vpDetail(idx){
       missFor(null);
       todo.push(warn?"Ne rattrape pas les heures perdues : reprends le programme tel quel, c'est la régularité qui compte.":up?"Tu en fais plus que prévu : garde les séances faciles vraiment faciles et surveille ta fatigue.":"Continue comme ça : le volume suit le programme.");
       break}
-    case"ftp":{how=`FTP estimée à partir de tes séances récentes (${c.ftpSrc||"—"}), comparée à la trajectoire prévue (objectif ${esc((r.goal||"").split(" · ")[0])}).`;
+    case"ftp":{how=`FTP retenue : ton dernier test s'il date de moins de 8 semaines (ou l'estimation de tes séances si elle est plus haute), sinon l'estimation des séances. Source actuelle : ${c.ftpSrc||"—"}${c.ftpSes?" · estimation des séances : "+c.ftpSes+" W":""}. Comparée à la trajectoire prévue (objectif ${esc((r.goal||"").split(" · ")[0])}).`;
       why.push(`Ton dernier test : ${INP.ftp} W. Estimation actuelle : ${r.real}.`);
       if((c.ss||[]).length)why.push("Tes blocs sweet spot / seuil des 30 derniers jours :"+tbl(["Date","Blocs","Puissance","FC","FTP ≈"],c.ss.map(x=>[fd(x.d),String(x.n),x.w+" W",x.hr+(x.ok?"":" *"),x.ftp+" W"])));
       if((c.ss||[]).some(x=>!x.ok))why.push("* FC au-dessus de l'habituel : le bloc compte quand même, la FTP est estimée en tenant compte de ta FC"+((c.ss||[]).some(x=>x.corr)?" (et revue à la baisse)":" (ici sans baisse : la FC reste cohérente avec l'effort)")+".");
@@ -3443,10 +3447,10 @@ function vAnalyse(){
 /* --- Poids & W/kg --- */
 function weightSeries(){const B=DATA&&DATA.base;const pts=((B&&B.weight)||[]).map(x=>({d:x.date,kg:x.kg}));INH.filter(h=>h.k==="weight").forEach(h=>pts.push({d:h.d,kg:+h.v}));((LIVE&&LIVE.weights)||[]).forEach(x=>pts.push({d:x.date,kg:x.kg}));const m={};pts.forEach(p=>m[p.d]=p.kg);return Object.keys(m).sort().map(d=>({d,kg:m[d]}))}
 function vWkg(){
-  const ws=weightSeries(),kg=ws.length?ws[ws.length-1].kg:INP.weight,ftp=(LIVE&&LIVE.ftpLvl)||((DATA&&DATA.base&&DATA.base.ftpEst)||INP.ftp),wkg=ftp/kg,target=280/81;
+  const ws=weightSeries(),kg=ws.length?ws[ws.length-1].kg:INP.weight,ftp=(LIVE&&LIVE.ftpLvl)||((DATA&&DATA.base&&DATA.base.ftpEst)||INP.ftp),wkg=ftp/kg,target=295/81;
   let ch="";if(ws.length>=2){const W=330,H=120,pl=26,pb=16,mn=Math.min(79,...ws.map(p=>p.kg))-1,mx=Math.max(85,...ws.map(p=>p.kg))+1;const t0=new Date(ws[0].d).getTime(),t1=Math.max(new Date(ws[ws.length-1].d).getTime(),t0+864e5);const X=d=>pl+(new Date(d).getTime()-t0)/(t1-t0)*(W-pl-6),Y=v=>H-pb-(H-pb-6)*(v-mn)/(mx-mn);
     ch=`<svg class="chart" viewBox="0 0 ${W} ${H}"><rect x="${pl}" y="${Y(82)}" width="${W-pl}" height="${Y(80)-Y(82)}" fill="#3DDC84" opacity=".12"/><text x="${W-4}" y="${Y(82)-3}" text-anchor="end" style="fill:#3DDC84">cible 80–82 kg</text><polyline points="${ws.map(p=>X(p.d).toFixed(1)+","+Y(p.kg).toFixed(1)).join(" ")}" fill="none" stroke="var(--txt)" stroke-width="2"/>${ws.map(p=>`<circle cx="${X(p.d)}" cy="${Y(p.kg)}" r="2.5" fill="var(--txt)"/>`).join("")}<text x="${pl-4}" y="${Y(mx-1)+3}" text-anchor="end">${Math.round(mx-1)}</text><text x="${pl-4}" y="${Y(mn+1)+3}" text-anchor="end">${Math.round(mn+1)}</text></svg>`}
-  return `<div class="dc"><div class="dl">Poids et W/kg<small>FTP estimée ${Math.round(ftp)} W · objectif 280 W à 80–82 kg</small></div>
+  return `<div class="dc"><div class="dl">Poids et W/kg<small>FTP ${Math.round(ftp)} W · objectif 295 W à 80–82 kg</small></div>
   <div class="row" style="margin-top:8px"><div style="flex:1"><div class="big" style="font-size:36px;margin:0">${frn(wkg.toFixed(2))}<small>W/kg</small></div><div class="muted" style="font-size:12px">objectif ${frn(target.toFixed(2))} W/kg</div></div><div style="flex:1"><div class="big" style="font-size:36px;margin:0">${frn(kg)}<small>kg</small></div><div class="muted" style="font-size:12px">${ws.length?"pesée du "+fdate(ws[ws.length-1].d):""}</div></div></div>
   <div class="trk" style="margin-top:10px"><i style="width:${Math.min(100,wkg/target*100)}%;background:${wkg/target>=.97?"#3DDC84":wkg/target>=.9?"#A3D94B":"#F5A524"}"></i></div>${ch}
   <div class="row" style="margin-top:10px"><input class="inp" id="wIn" placeholder="kg" inputmode="decimal" style="flex:1;text-align:left"><button class="btn" style="background:var(--acc);color:#fff" data-act="weighin">Ajouter une pesée</button></div></div>`;
