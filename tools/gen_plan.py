@@ -105,16 +105,12 @@ def ovr(n,ss):
         _set(ss,"seuil",sets="3×10'",v=.87,rec="2'30",day=2,slot="matin")
         _set(ss,"nat",var=2,m=2800,light=0,day=3,slot="matin")
         _set(ss,"mB",l="Muscu B (sautée cette semaine)",cancel=1,day=3,slot="midi")
-    if n==14:  # décharge des vacances : vrai reset, ~60 % du volume, presque tout facile
-        _set(ss,"nat",min=40,l="Natation facile",var=3,m=2000,light=1)
-        _set(ss,"thr",min=60,l="Look : Z2 facile",z2=.62,look=1,txt=LOOK+"1h FC ≤ 135 bpm.")
-        _set(ss,"mA",min=30,l="Gainage + mobilité à la maison",free=1,txt="20' de gainage + la séance Mobilité · Hanches ou Dos.")
-        _set(ss,"tempo",min=45,l="Look : balade très facile (ou repos)",z2=.58,look=1,txt=LOOK+"Tout en Z1, pour le plaisir. Repos complet si tu es fatigué.")
-        _set(ss,"seuil",min=45,l="Course : 40' facile + 6 lignes droites",free=1,txt="40' à FC ≤ 140 bpm, puis 6 × 20\" en accélération progressive, récup en marchant.")
-        _set(ss,"mB",min=25,l="Mobilité · Général",free=1,txt="La séance Mobilité · Général complète (15') + 10' de gainage.")
-        _set(ss,"ef",min=75,l="Look : Z2 avec 3×5' tempo à la FC",z2=.64,look=1,txt=LOOK+"Z2 à FC ≤ 135, avec 3 × 5' à FC 145-150 bpm (récup 5'). Juste pour garder le rythme.")
-        _set(ss,"long",min=120,l="Look : sortie Z2 2h à la FC",z2=.65,look=1,txt=LOOK+"FC 125-138 bpm, sans blocs.")
-        _set(ss,"lrun",min=60,l="Course 1h facile",v=.66)
+    if n==14:  # vacances de Noël : semaine pleine (du temps libre), vélo sur le Look sans capteur → à la FC ; décharge la semaine suivante
+        _set(ss,"thr",min=75,l="Look : seuil 2×20' à la FC",z2=.64,look=1,txt=LOOK+"20' d'échauffement progressif, puis 2 × 20' à FC 158-163 bpm (récup 5' facile), puis Z2 jusqu'au bout. Sur route plate ou faux-plat montant pour tenir l'effort sans à-coups.")
+        _set(ss,"tempo",min=75,l="Look : Z2 + 20' tempo à la FC",z2=.64,look=1,txt=LOOK+"Z2 FC ≤ 135 bpm, avec 20' à FC 145-150 bpm.")
+        _set(ss,"ef",min=90,l="Look : endurance de force à la FC",z2=.64,look=1,txt=LOOK+"Z2 FC ≤ 135, avec 2 × 25' en côte ou gros braquet à 65-70 rpm, FC 148-153 bpm (récup 5').")
+        _set(ss,"long",min=240,l="Look : sortie longue 4h à la FC",z2=.66,look=1,txt=LOOK+"4h en Z2, FC 125-138 bpm, avec 3 × 30' à FC 145-150 bpm (récup 10'). Ravito : 60-80 g de glucides/h.")
+        ss.append(S("frun",40,"Footing Z2 (vendredi)",v=.66))
     if n==33:  # sam. 15 mai : tour du Léman (180 km), la sortie clé, 6 semaines avant l'Ironman
         _set(ss,"long",min=400,l="Tour du Léman · 180 km",z2=.73,brick="30'",txt=LEMAN)
         _set(ss,"lrun",min=75,l="Footing facile (lendemain du Léman)",v=.66)
@@ -133,7 +129,7 @@ def phase(d):
     if d<=dt.date(2027,4,25): return "Build"
     if d<=dt.date(2027,6,6): return "Spécifique"
     return "Affûtage"
-DL={7,11,14,18,21,25,29,32}   # décharge 14 = vacances de Noël (28 déc.–3 janv.)
+DL={7,11,15,18,21,25,29,32}   # 14 = vacances de Noël en charge (sur le Look) ; décharge décalée en 15 (4–10 janv.)
 weeks=[];ctr={}
 for i in range(33):
     n=7+i;st=dt.date(2026,11,9)+dt.timedelta(weeks=i);ph=phase(st);dl=n in DL
@@ -144,11 +140,10 @@ for i in range(33):
         elif not dl: ctr[ph]=j+1
         ss={"Base 2":base2,"Build":build,"Spécifique":spec}.get(ph,lambda j,dl,n:taper(j,n))(j,dl,n) if ph!="Affûtage" else taper(j,n)
         ss=ovr(n,ss)
-    note={7:"Décharge · test VMA",11:"Décharge · ramp test FTP vendredi",12:"Si FTP < 265 W au test : VO2max le lundi",13:"Vacances dès jeudi : charge normale, vélo sur le Look à la FC",14:"Décharge · reset des vacances (Look, course, natation)",21:"Décharge · retests FTP + VMA",32:"Semaine allégée · EVG",33:"Tour du Léman samedi",34:"Triathlon M dimanche (entraînement)",35:"Récup lundi-mardi après le M",39:"Semaine de course"}.get(n,"Décharge" if dl else "")
+    note={7:"Décharge · test VMA",11:"Décharge · ramp test FTP vendredi",12:"Si FTP < 265 W au test : VO2max le lundi",13:"Vacances dès jeudi : charge normale, vélo sur le Look à la FC",14:"Vacances : semaine pleine, vélo sur le Look à la FC · décharge la semaine suivante",15:"Décharge · reprise après les vacances",21:"Décharge · retests FTP + VMA",32:"Semaine allégée · EVG",33:"Tour du Léman samedi",34:"Triathlon M dimanche (entraînement)",35:"Récup lundi-mardi après le M",39:"Semaine de course"}.get(n,"Décharge" if dl else "")
     test={11:"Ramp test FTP",21:"Retest FTP + VMA",39:"IRONMAN"}.get(n)
     sd=SD.get(n)
     if n==21: sd=base2_retest()
-    if n==14: sd=[dict(x,p=dict(x['p'])) for x in ss]
     tpl={t[0]:t for t in TPL[ph]}
     want=set(tpl)-({"mA"} if n==39 else set())
     for lst,lab in ((ss,"s"),(sd,"sd")):
