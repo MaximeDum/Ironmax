@@ -100,10 +100,10 @@ def ovr(n,ss):
     if n==13:  # vacances dès le jeu. 24 déc. : charge normale, vélo sur le Look sans capteur → à la FC
         _set(ss,"ef",min=75,l="Look : Z2 + tempo à la FC",z2=.64,look=1,txt=LOOK+"Z2 FC ≤ 135 bpm, avec 2 × 12' à FC 145-150 bpm (récup 5'). Si la veille de Noël est chargée : 1h Z2.")
         _set(ss,"long",min=225,l="Look : sortie longue à la FC",z2=.66,look=1,txt=LOOK+"3h45 en Z2, FC 125-138 bpm, avec 2 × 20' à FC 145-150 bpm en 2e moitié (récup 10'). Ravito comme d'habitude.")
-        # piscine fermée lundi matin, train mardi soir : muscu A lundi matin, natation mercredi matin, Z2 + tempo vendredi matin (Look), mardi = repos
+        # piscine fermée lundi matin, train mercredi soir : muscu A lundi matin, seuil course mardi matin, natation mercredi matin, vendredi (Noël) repos
         _set(ss,"mA",day=0,slot="matin")
+        _set(ss,"seuil",sets="3×10'",v=.87,rec="2'30",day=1,slot="matin")
         _set(ss,"nat",var=2,m=2800,light=0,day=2,slot="matin")
-        _set(ss,"tempo",min=75,l="Look : Z2 + 15' tempo (du mardi)",z2=.64,look=1,day=4,slot="matin",txt=LOOK+"Z2 FC ≤ 135 bpm, avec 15' à FC 145-150 bpm. Si Noël ne s'y prête pas : on la saute, ce n'est pas grave.")
     if n==14:  # décharge des vacances : vrai reset, ~60 % du volume, presque tout facile
         _set(ss,"nat",min=40,l="Natation facile",var=3,m=2000,light=1)
         _set(ss,"thr",min=60,l="Look : Z2 facile",z2=.62,look=1,txt=LOOK+"1h FC ≤ 135 bpm.")
