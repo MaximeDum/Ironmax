@@ -44,10 +44,10 @@ B2=[ # thr(sets,w,rec,vo2) tempo ef(sets,w) long(min,blocks,w) seuil(sets,v,rec)
  dict(thr=("3×10'",1.02,"5'","6×4'"),tempo="20'",ef=("3×20'",.82),long=(240,"2×45'",.80),seuil=("4×8'",.88,"2'"),lrun=(100,"2×10' tempo en fin de sortie"),nat=(4,2600)),
  dict(thr=("2×20'",.97,"5'","6×4'"),tempo="20'",ef=("2×30'",.83),long=(255,"3×30'",.84),seuil=("3×12'",.86,"2'30"),lrun=(105,"20' tempo en fin de sortie"),nat=(2,3000)),
  dict(thr=("3×15'",.97,"5'","5×5'"),tempo="20'",ef=("3×20'",.83),long=(270,"2×50'",.80),seuil=("2×20'",.84,"3'"),lrun=(105,"25' tempo en fin de sortie"),nat=(3,3200)),
- dict(thr=("2×25'",.95,"5'","5×5'"),tempo="20'",ef=("2×30'",.84),long=(270,"90' continu",.80),seuil=("3×12'",.87,"2'30"),lrun=(110,"20' tempo en fin de sortie"),nat=(1,2800)),
+ dict(thr=("2×25'",.95,"5'","5×5'"),tempo="20'",ef=("2×30'",.84),long=(270,"90' continu",.80),seuil=("3×12'",.87,"2'30"),lrun=(110,"20' tempo en fin de sortie"),nat=(1,2800)), dict(thr=("2×25'",.97,"5'","5×5'"),tempo="20'",ef=("3×20'",.84),long=(270,"2×50'",.82),seuil=("2×20'",.86,"3'"),lrun=(110,"25' tempo en fin de sortie"),nat=(2,3000)),
 ]
 def base2_retest():
-    # S21 : semaine de décharge avec retests (toutes les séances de la semaine-type, allégées)
+    # S19 : semaine de décharge avec retests (toutes les séances de la semaine-type, allégées)
     return [NAT(1,2000,1),S("thr",45,"Retest FTP (ramp test)",test="RAMP"),S("mA",45,"Muscu A légère",light=1),S("tempo",60,"Z2 facile",w=.65),S("seuil",35,"Retest VMA 6'",test="VMA"),S("mB",45,"Muscu B légère",light=1),S("ef",45,None,sets="2×10'",w=.80,rec="4'"),S("long",150,None,z2=.68),S("lrun",60,None,v=.65)]
 def base2(j,dl,n):
     if dl: return base2(min(j,6),False,n)
@@ -129,7 +129,7 @@ def phase(d):
     if d<=dt.date(2027,4,25): return "Build"
     if d<=dt.date(2027,6,6): return "Spécifique"
     return "Affûtage"
-DL={7,11,15,18,21,25,29,32}   # 14 = vacances de Noël en charge (sur le Look) ; décharge décalée en 15 (4–10 janv.)
+DL={7,11,15,19,23,28,32}   # schéma 3 semaines de charge / 1 de décharge (24-27 : 4 semaines, pour caler 32 = EVG) ; 14 = vacances de Noël en charge
 weeks=[];ctr={}
 for i in range(33):
     n=7+i;st=dt.date(2026,11,9)+dt.timedelta(weeks=i);ph=phase(st);dl=n in DL
@@ -140,10 +140,10 @@ for i in range(33):
         elif not dl: ctr[ph]=j+1
         ss={"Base 2":base2,"Build":build,"Spécifique":spec}.get(ph,lambda j,dl,n:taper(j,n))(j,dl,n) if ph!="Affûtage" else taper(j,n)
         ss=ovr(n,ss)
-    note={7:"Décharge · test VMA",11:"Décharge · ramp test FTP vendredi",12:"Si FTP < 265 W au test : VO2max le lundi",13:"Vacances dès jeudi : charge normale, vélo sur le Look à la FC",14:"Vacances : semaine pleine, vélo sur le Look à la FC · décharge la semaine suivante",15:"Décharge · reprise après les vacances",21:"Décharge · retests FTP + VMA",32:"Semaine allégée · EVG",33:"Tour du Léman samedi",34:"Triathlon M dimanche (entraînement)",35:"Récup lundi-mardi après le M",39:"Semaine de course"}.get(n,"Décharge" if dl else "")
-    test={11:"Ramp test FTP",21:"Retest FTP + VMA",39:"IRONMAN"}.get(n)
+    note={7:"Décharge · test VMA",11:"Décharge · ramp test FTP vendredi",12:"Si FTP < 265 W au test : VO2max le lundi",13:"Vacances dès jeudi : charge normale, vélo sur le Look à la FC",14:"Vacances : semaine pleine, vélo sur le Look à la FC · décharge la semaine suivante",15:"Décharge · reprise après les vacances",19:"Décharge · retests FTP + VMA",32:"Semaine allégée · EVG",33:"Tour du Léman samedi",34:"Triathlon M dimanche (entraînement)",35:"Récup lundi-mardi après le M",39:"Semaine de course"}.get(n,"Décharge" if dl else "")
+    test={11:"Ramp test FTP",19:"Retest FTP + VMA",39:"IRONMAN"}.get(n)
     sd=SD.get(n)
-    if n==21: sd=base2_retest()
+    if n==19: sd=base2_retest()
     tpl={t[0]:t for t in TPL[ph]}
     want=set(tpl)-({"mA"} if n==39 else set())
     for lst,lab in ((ss,"s"),(sd,"sd")):
