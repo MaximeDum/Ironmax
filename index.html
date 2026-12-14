@@ -1319,7 +1319,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.63"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.64"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2837,12 +2837,25 @@ function shareSess(id){
   const st=(k,v)=>v?`<div class="ssd"><small>${k}</small><b>${v}</b></div>`:"";
   const avgAll=nat&&swD?toMMSS(swT/(swD/100))+"/100":intensTxt(a);
   const stats=(indoor?st("Distance",a.distance?frn((a.distance/1000).toFixed(1))+" km":""):st("Durée",hm((a.moving_time||0)/60)))+st(nat?"Allure moy.":bike?"Puissance":"Allure",avgAll)+st("FC moy.",a.average_heartrate?Math.round(a.average_heartrate)+" bpm":"");
-  /* barres : une par répétition, hauteur = vitesse (ou puissance), la plus rapide en couleur pleine */
+  /* structure de la séance : une bande proportionnelle au temps, le bloc principal en couleur, le reste en gris */
+  const SHK={"Échauffement":"Échauf.","Éducatifs":"Éduc.","Retour au calme":"Calme","Pull-buoy":"Pull"};
+  let segs=[];
+  if(nat&&reps.length){reps.forEach(r=>{const isM=!r[4]||/^Bloc/.test(r[4]),k=isM?"Bloc principal":r[4],last=segs[segs.length-1];
+      if(last&&last.k===k){last.t+=r[0];last.d+=r[3]||0;last.n++}else segs.push({k,t:r[0],d:r[3]||0,n:1,m:isM})});
+    segs.forEach(g=>g.txt=g.m?(main.every(r=>r[3]===main[0][3])?g.n+" × "+main[0][3]+" m":g.n+" rép. · "+g.d.toLocaleString("fr-FR")+" m"):g.d.toLocaleString("fr-FR")+" m")}
+  else if(main.length&&main[0][6]!=null){const T=a.moving_time||0,s0=main[0][6],e1=main[main.length-1][6]+main[main.length-1][0];
+    if(T&&e1<=T*1.05){if(s0>60)segs.push({k:"Échauffement",t:s0,txt:hm(s0/60)});segs.push({k:"Bloc principal",t:e1-s0,m:1,txt:main.length+" × "+hm(main[0][0]/60)});if(T-e1>60)segs.push({k:"Fin",t:T-e1,txt:hm((T-e1)/60)})}}
+  const segH=segs.length>1?(()=>{const T=segs.reduce((t,g)=>t+g.t,0);return `<div style="margin-top:14px"><div style="display:flex;gap:3px;height:12px">${segs.map(g=>`<i style="flex:${g.t/T};border-radius:4px;background:${g.m?col:"rgba(255,255,255,.18)"}"></i>`).join("")}</div>
+    <div style="display:flex;gap:3px;margin-top:5px">${segs.map(g=>`<div style="flex:${Math.max(g.t/T,.15)};min-width:0;font-size:10px;line-height:1.25;color:rgba(255,255,255,${g.m?.85:.5})"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(SHK[g.k]||g.k)}</div><div>${esc(g.txt)}</div></div>`).join("")}</div></div>`})():"";
+  /* barres : une par répétition, hauteur = vitesse (ou puissance) ; ligne pointillée = moyenne ; valeurs sur la plus rapide et la plus lente */
   let chart="";
-  if(main.length>=2&&main.length<=30){const W=360,H=120,n=main.length,bw=W/n,vals=main.map(r=>r[1]),mx=Math.max(...vals),mn=Math.min(...vals),lo=mn-(mx-mn||mx*.05)*1.2;
-    const Y=v=>H-8-(H-26)*(v-lo)/(mx-lo||1),best=vals.indexOf(mx),lbl=n<=10;
-    chart=`<svg viewBox="0 0 ${W} ${H+16}" style="width:100%;margin-top:14px">${main.map((r,i)=>{const y=Y(r[1]);return `<rect x="${i*bw+bw*.14}" y="${y}" width="${bw*.72}" height="${H-y}" rx="3" fill="${col}" opacity="${i===best?1:.55}"/>${lbl?`<text x="${i*bw+bw/2}" y="${y-5}" text-anchor="middle" font-size="10.5" fill="rgba(255,255,255,.8)">${pace(r[1])}</text>`:""}<text x="${i*bw+bw/2}" y="${H+12}" text-anchor="middle" font-size="9.5" fill="rgba(255,255,255,.45)">${nat&&r[3]&&r[3]!==main[0][3]?r[3]:i+1}</text>`}).join("")}</svg>
-    <div style="display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.55);margin-top:2px"><span>${nat?"Allure de chaque répétition":bike?"Puissance de chaque bloc":"Allure de chaque bloc"}</span><span>${lbl?"":"de "+pace(nat||!bike?mn:mn)+" à "+pace(mx)+unit}</span></div>`}
+  if(main.length>=2&&main.length<=30){const W=360,H=118,L0=34,n=main.length,bw=(W-L0)/n,vals=main.map(r=>r[1]),mx=Math.max(...vals),mn=Math.min(...vals),lo=mn-(mx-mn||mx*.05)*1.3;
+    const T=main.reduce((t,r)=>t+r[0],0),avg=nat?main.reduce((t,r)=>t+(r[3]||0),0)/T:main.reduce((t,r)=>t+r[1]*r[0],0)/T;
+    const Y=v=>H-6-(H-30)*(v-lo)/(mx-lo||1),best=vals.indexOf(mx),worst=vals.indexOf(mn),lbl=n<=10,odd=r=>nat&&r[3]&&r[3]!==main[0][3];
+    chart=`<div style="font-size:11px;color:rgba(255,255,255,.55);margin-top:16px">${nat?"Allure de chaque répétition (/100 m)":bike?"Puissance de chaque bloc (W)":"Allure de chaque bloc (/km)"} · plus haut = ${bike?"plus fort":"plus rapide"}</div>
+    <svg viewBox="0 0 ${W} ${H+26}" style="width:100%;margin-top:4px">
+     <line x1="${L0}" x2="${W}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="rgba(255,255,255,.55)" stroke-dasharray="4 3"/><text x="${L0-4}" y="${Y(avg)+3.5}" text-anchor="end" font-size="10" fill="rgba(255,255,255,.75)">${pace(avg)}</text><text x="${L0-4}" y="${Y(avg)+14}" text-anchor="end" font-size="8.5" fill="rgba(255,255,255,.45)">moy.</text>
+     ${main.map((r,i)=>{const y=Y(r[1]),cx=L0+i*bw+bw/2,show=lbl||i===best||i===worst;return `<rect x="${L0+i*bw+bw*.14}" y="${y}" width="${bw*.72}" height="${H-y}" rx="3" fill="${col}" opacity="${i===best?1:.55}"/>${show?`<text x="${cx}" y="${y-5}" text-anchor="middle" font-size="10" font-weight="${i===best?700:400}" fill="rgba(255,255,255,${i===best?.95:.7})">${pace(r[1])}</text>`:""}<text x="${cx}" y="${H+11}" text-anchor="middle" font-size="9.5" fill="rgba(255,255,255,${odd(r)?.9:.45})" font-weight="${odd(r)?700:400}">${i+1}</text>${odd(r)?`<text x="${cx}" y="${H+22}" text-anchor="middle" font-size="8.5" fill="${col}">${r[3]} m</text>`:""}`}).join("")}</svg>`}
   const GC={Incroyable:"conic-gradient(#ff5f6d,#ffc371,#47e891,#4facfe,#c471f5,#ff5f6d)",Excellente:"#3DDC84",Bonne:"#9BE15D",Moyenne:"#F5A524",Nulle:"#E4002B"};
   let el=$("#andet");if(!el){el=document.createElement("div");el.id="andet";document.body.appendChild(el)}
   el.innerHTML=`<style>.ssp{max-width:400px;margin:0 auto;border-radius:28px;padding:22px 18px 16px;color:#fff;background:radial-gradient(120% 70% at 0% 0%,${col}55,transparent 62%),radial-gradient(90% 60% at 100% 100%,rgba(228,0,43,.25),transparent 60%),#0d0f14}
@@ -2858,6 +2871,7 @@ function shareSess(id){
     <div class="ssbig">${big}</div>
     <div class="ssg">${stats}</div>
     ${head?`<div class="ssm">${head}${hrM?` <span style="color:rgba(255,255,255,.6)">· FC ${hrM}</span>`:""}</div>`:""}
+    ${segH}
     ${chart}
     ${!head&&ANA[a.id]&&ANA[a.id].sum&&ANA[a.id].sum.drift!=null&&a.sp!=="nat"?`<div class="ssm">Dérive cardiaque <b>${ANA[a.id].sum.drift>=0?"+":"−"}${frn(Math.abs(ANA[a.id].sum.drift).toFixed(1))} %</b> <span style="color:rgba(255,255,255,.6)">· ${Math.abs(ANA[a.id].sum.drift)<3?"très stable":Math.abs(ANA[a.id].sum.drift)<5?"stable":"en hausse"}</span></div>`:""}
     ${g?`<div class="ssgr"><i style="background:${GC[g]||"#888"}"></i>Note Ironmax : ${g}</div>`:""}
