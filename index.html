@@ -929,7 +929,9 @@ document.addEventListener("click",ev=>{
     case"swimfix":swimFixPopup(v);break;
     case"bikeask":feelPopup(v,false);break;
     case"bikeset":{const [i,b]=v.split("|");BIKE[i]=b;lsSet("ironmax.bike",BIKE);recompute();feelPopup(i,false);render();break}
-    case"sfadd":UI.sf.laps.push({d:100,t:120,hr:0,role:"autre"});swimFixDraw();break;
+    case"sfadd":{const L=UI.sf.laps,at=L.length&&L[L.length-1].role==="calme"?L.length-1:L.length;L.splice(at,0,{d:100,t:120,hr:0,role:"autre"});swimFixDraw();break}
+    case"sfdel":UI.sf.laps.splice(+v,1);swimFixDraw();break;
+    case"sfmv":{const [ix,dx]=String(v).split(":").map(Number),L=UI.sf.laps,jx=ix+dx;if(jx>=0&&jx<L.length){const t=L[ix];L[ix]=L[jx];L[jx]=t}swimFixDraw();break}
     case"sfn":swimFixN(+v);break;
     case"blkfix":blkFixPopup(v);break;
     case"bfadd":UI.bf.rows.push({s:0,d:600,on:true,src:"main"});blkFixDraw();break;
@@ -1316,7 +1318,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.61"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.62"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1545,7 +1547,7 @@ function swimAna(a){
   // commentaire
   const lab=Object.assign({},SWLAB,{main:"bloc principal"});
   const bits=[`${G} · ${tot.toLocaleString("fr-FR")} m${ps&&ps.p.m?` pour ${Number(ps.p.m).toLocaleString("fr-FR")} prévus`:""}`];
-  if(M.laps){const mains=M.laps.filter(l=>l.role==="main");bits.push(`bloc principal ${mains.length>1?mains.length+" × "+Math.round(M.d/mains.length)+" m":M.d.toLocaleString("fr-FR")+" m"+(mains.length===1?" d'une traite":"")} à ${toMMSS(M.p)}/100 m${M.hr?`, FC ${Math.round(M.hr)} (${zone})`:""}`);
+  if(M.laps){const mains=M.laps.filter(l=>l.role==="main");bits.push(`bloc principal ${mains.length>1?(mains.every(l=>l.d===mains[0].d)?mains.length+" × "+mains[0].d+" m":mains.length+" répétitions ("+M.d.toLocaleString("fr-FR")+" m)"):M.d.toLocaleString("fr-FR")+" m"+(mains.length===1?" d'une traite":"")} à ${toMMSS(M.p)}/100 m${M.hr?`, FC ${Math.round(M.hr)} (${zone})`:""}`);
     if(mains.length>1){const ps2=mains.map(l=>l.t/(l.d/100));bits.push(`blocs ${ps2.map(toMMSS).join(", ")}${ps2[ps2.length-1]<ps2[0]-1?" (en accélérant)":ps2[ps2.length-1]>ps2[0]+2?" (en ralentissant)":" (réguliers)"}`)}}
   else bits.push(`${toMMSS(M.p)}/100 m sur la séance${M.hr?`, FC ${Math.round(M.hr)} (${zone})`:""}`);
   if(cont)bits.push(`équivalent continu ≈ ${toMMSS(cont)}/100 m (avec ${recS}" de récup, on nage ~${Math.round(cont-M.p)} s/100 plus vite qu'en continu)`);
@@ -1579,22 +1581,25 @@ function swimAlign(W,PL){const pre=[],post=[];let i=0;while(i<PL.length&&PL[i].r
   W.forEach((w,ix)=>{let role="main",d=md,lab;if(ix<pre.length){role=pre[ix].role;d=pre[ix].d;lab=pre[ix].lab}else if(ix>=W.length-post.length){const p=post[ix-(W.length-post.length)];role=p.role;d=p.d;lab=p.lab}
     out.push({d,t:w.t,hr:w.hr,role,lab})});return out}
 function swimFixDraw(){const f=UI.sf;const tot=f.laps.reduce((t,l)=>t+(+l.d||0),0),M=f.laps.map((l,i)=>Object.assign({i},l)).filter(l=>l.role==="main"),md=M.length?M[0].d:100,avgT=M.length?Math.round(M.reduce((t,l)=>t+l.t,0)/M.length):0;
-  const roleSel=(l,i)=>`<select class="inp" style="padding:3px;font-size:12px" data-sf="r" data-i="${i}">${["echauf","educ","pull","autre","calme","recup"].map(r=>`<option value="${r}" ${l.role===r?"selected":""}>${SWLAB[r]}</option>`).join("")}</select>`;
-  const row=(l,i)=>`<tr><td>${roleSel(l,i)}</td><td><input class="inp" style="width:64px;padding:4px" inputmode="numeric" data-sf="d" data-i="${i}" value="${l.d}"> m</td><td><input class="inp" style="width:54px;padding:4px" data-sf="t" data-i="${i}" value="${toMMSS(l.t)}"></td><td>${l.d>0&&l.t>0?toMMSS(l.t/(l.d/100)):"—"}</td></tr>`;
+  const roleSel=(l,i)=>`<select class="inp" style="padding:3px;font-size:12px" data-sf="r" data-i="${i}">${["echauf","educ","pull","autre","main","calme","recup"].map(r=>`<option value="${r}" ${l.role===r?"selected":""}>${r==="main"?"Bloc (répétition)":SWLAB[r]}</option>`).join("")}</select>`;
+  const ctl=i=>`<td style="white-space:nowrap"><button class="btn" style="padding:2px 7px;font-size:12px" data-act="sfmv" data-v="${i}:-1">↑</button><button class="btn" style="padding:2px 7px;font-size:12px" data-act="sfmv" data-v="${i}:1">↓</button><button class="btn" style="padding:2px 7px;font-size:12px" data-act="sfdel" data-v="${i}">✕</button></td>`;
+  const row=(l,i)=>`<tr><td>${roleSel(l,i)}</td><td><input class="inp" style="width:64px;padding:4px" inputmode="numeric" data-sf="d" data-i="${i}" value="${l.d}"> m</td><td><input class="inp" style="width:54px;padding:4px" data-sf="t" data-i="${i}" value="${toMMSS(l.t)}"></td><td>${l.d>0&&l.t>0?toMMSS(l.t/(l.d/100)):"—"}</td>${ctl(i)}</tr>`;
   const firstM=M.length?M[0].i:f.laps.length,lastM=M.length?M[M.length-1].i:f.laps.length-1;
-  const before=f.laps.map((l,i)=>[l,i]).filter(([l,i])=>l.role!=="main"&&i<firstM),after=f.laps.map((l,i)=>[l,i]).filter(([l,i])=>l.role!=="main"&&i>lastM);
+  const before=f.laps.map((l,i)=>[l,i]).filter(([l,i])=>l.role!=="main"&&i<firstM),after=f.laps.map((l,i)=>[l,i]).filter(([l,i])=>l.role!=="main"&&i>lastM),mid=f.laps.map((l,i)=>[l,i]).filter(([l,i])=>l.role!=="main"&&i>firstM&&i<lastM);
+  const mixed=M.some(l=>l.d!==md),mTot=M.reduce((t,l)=>t+(+l.d||0),0),mT=M.reduce((t,l)=>t+l.t,0);
   $("#sheet").innerHTML=`<div class="grab"></div><h3 style="font-family:var(--disp);font-weight:800;font-size:21px;margin:2px 0">🏊 Corriger la natation</h3>
   ${f.note?`<div class="hint" style="margin:6px 0">${esc(f.note)}</div>`:""}
-  <table class="rt" style="margin-top:6px"><tr><th>Partie</th><th>Distance</th><th>Temps</th><th>/100</th></tr>${before.map(([l,i])=>row(l,i)).join("")}</table>
+  <table class="rt" style="margin-top:6px"><tr><th>Partie</th><th>Distance</th><th>Temps</th><th>/100</th><th></th></tr>${before.map(([l,i])=>row(l,i)).join("")}</table>
   <div class="dc" style="margin:8px 0;padding:10px 12px;border:1px solid var(--acc)"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>Bloc principal</b>
     <button class="btn" style="padding:4px 12px" data-act="sfn" data-v="-1">−</button><b style="font-size:18px">${M.length}</b><button class="btn" style="padding:4px 12px" data-act="sfn" data-v="1">＋</button>
-    <span>×</span><input class="inp" style="width:60px;padding:4px" inputmode="numeric" data-sf="md" value="${md}"> m</div>
-    <div class="muted" style="font-size:12.5px;margin-top:6px">${M.length} × ${md} m = ${(M.length*md).toLocaleString("fr-FR")} m · moyenne ${avgT?toMMSS(avgT/(md/100)):"—"}/100 m</div>
+    <span>×</span><input class="inp" style="width:60px;padding:4px" inputmode="numeric" data-sf="md" value="${mixed?"":md}" placeholder="mixte"> m</div>
+    <div class="muted" style="font-size:12.5px;margin-top:6px">${mixed?M.length+" répétitions de distances différentes":M.length+" × "+md+" m"} = ${mTot.toLocaleString("fr-FR")} m · moyenne ${mTot?toMMSS(mT/(mTot/100)):"—"}/100 m${mixed?"":" · une répétition plus longue ? ouvre le détail ci-dessous et change sa distance"}</div>
     <button class="btn" style="margin-top:6px;font-size:12px;padding:5px 10px" data-act="sfopen">${f.open?"Masquer":"Voir / corriger"} les temps de chaque répétition</button>
-    ${(()=>{const med=M.map(l=>l.t).sort((p,q)=>p-q)[Math.floor(M.length/2)]||0,odd=M.filter(l=>M.length>=4&&Math.abs(l.t-med)>=Math.max(5,med*.05));
-      return odd.length?`<div class="hint" style="margin-top:6px;color:#F5A524">⚠️ ${odd.length>1?odd.length+" répétitions s'écartent":"Répétition n°"+(M.indexOf(odd[0])+1)+" s'écarte"} des autres (${odd.map(l=>toMMSS(l.t)).join(", ")} contre ~${toMMSS(med)}) : souvent un appui en retard ou en avance sur la montre.
-        <button class="btn" style="margin-top:6px;font-size:12px;padding:5px 10px" data-act="sfmed">Les ramener à ${toMMSS(med)}</button> <span class="muted" style="font-size:11.5px">(à ne faire que si tu as vraiment nagé à ton allure)</span></div>`:""})()}
-    ${f.open?`<table class="rt" style="margin-top:6px">${M.map((l,k)=>{const med=M.map(q=>q.t).sort((p,q)=>p-q)[Math.floor(M.length/2)]||0,o=M.length>=4&&Math.abs(l.t-med)>=Math.max(5,med*.05);return `<tr${o?' style="background:rgba(245,165,36,.12)"':""}><td>${k+1}</td><td><input class="inp" style="width:54px;padding:4px" data-sf="t" data-i="${l.i}" value="${toMMSS(l.t)}"></td><td>${toMMSS(l.t/(l.d/100))}/100</td><td>${l.hr||""}</td></tr>`}).join("")}</table>`:""}</div>
+    ${(()=>{const pc=l=>l.t/(l.d/100),med=M.map(pc).sort((p,q)=>p-q)[Math.floor(M.length/2)]||0,odd=M.filter(l=>M.length>=4&&Math.abs(pc(l)-med)>=Math.max(5,med*.05));
+      return odd.length?`<div class="hint" style="margin-top:6px;color:#F5A524">⚠️ ${odd.length>1?odd.length+" répétitions s'écartent":"Répétition n°"+(M.indexOf(odd[0])+1)+" s'écarte"} des autres (${odd.map(l=>toMMSS(pc(l))+"/100").join(", ")} contre ~${toMMSS(med)}/100) : souvent un appui en retard ou en avance sur la montre.
+        <button class="btn" style="margin-top:6px;font-size:12px;padding:5px 10px" data-act="sfmed">Les ramener à ${toMMSS(med)}/100 m</button> <span class="muted" style="font-size:11.5px">(à ne faire que si tu as vraiment nagé à ton allure)</span></div>`:""})()}
+    ${f.open?`<table class="rt" style="margin-top:6px">${M.map((l,k)=>{const pc=q=>q.t/(q.d/100),med=M.map(pc).sort((p,q)=>p-q)[Math.floor(M.length/2)]||0,o=M.length>=4&&Math.abs(pc(l)-med)>=Math.max(5,med*.05);return `<tr${o?' style="background:rgba(245,165,36,.12)"':""}><td>${k+1}</td><td><input class="inp" style="width:56px;padding:4px" inputmode="numeric" data-sf="d" data-i="${l.i}" value="${l.d}"> m</td><td><input class="inp" style="width:54px;padding:4px" data-sf="t" data-i="${l.i}" value="${toMMSS(l.t)}"></td><td>${toMMSS(l.t/(l.d/100))}/100</td><td>${l.hr||""}</td><td><button class="btn" style="padding:2px 7px;font-size:12px" data-act="sfdel" data-v="${l.i}">✕</button></td></tr>`}).join("")}</table>`:""}</div>
+  ${mid.length?`<div class="muted" style="font-size:12px;margin-top:6px">Pendant le bloc principal</div><table class="rt">${mid.map(([l,i])=>row(l,i)).join("")}</table>`:""}
   <table class="rt">${after.map(([l,i])=>row(l,i)).join("")}</table>
   <div class="row" style="margin-top:8px;justify-content:space-between;align-items:center"><button class="btn" data-act="sfadd">＋ Partie</button><span><b>${tot.toLocaleString("fr-FR")} m</b> <span class="muted">(montre : ${Math.round(f.watch||0)} m)</span></span></div>
   <div class="row" style="margin-top:12px"><button class="btn" style="flex:1" data-act="sfclear">Revenir à la montre</button><button class="btn" style="flex:2;background:var(--acc);color:#fff" data-act="sfsave">Enregistrer</button></div>`;
@@ -1603,8 +1608,8 @@ function swimFixDraw(){const f=UI.sf;const tot=f.laps.reduce((t,l)=>t+(+l.d||0),
     if(k==="md"){const v=Math.max(25,parseInt(el.value)||100);f.laps.forEach(l=>{if(l.role==="main")l.d=v});swimFixDraw();return}
     const l=f.laps[+el.dataset.i];if(k==="r")l.role=el.value;else if(k==="d")l.d=Math.max(0,parseInt(el.value)||0);else{const v=mmss(el.value);if(v>0)l.t=v}swimFixDraw()}));
 }
-function swimFixMed(){const f=UI.sf,M=f.laps.filter(l=>l.role==="main"),med=M.map(l=>l.t).sort((p,q)=>p-q)[Math.floor(M.length/2)];
-  M.forEach(l=>{if(Math.abs(l.t-med)>=Math.max(5,med*.05)){l.t=med;l.est=1}});swimFixDraw()}
+function swimFixMed(){const f=UI.sf,M=f.laps.filter(l=>l.role==="main"),pc=l=>l.t/(l.d/100),med=M.map(pc).sort((p,q)=>p-q)[Math.floor(M.length/2)];
+  M.forEach(l=>{if(Math.abs(pc(l)-med)>=Math.max(5,med*.05)){l.t=Math.round(med*l.d/100);l.est=1}});swimFixDraw()}
 function swimFixN(dn){const f=UI.sf,M=f.laps.filter(l=>l.role==="main");
   if(dn>0){const ref=M.length?M:[{d:100,t:120}],t=Math.round(ref.reduce((u,l)=>u+l.t,0)/ref.length),last=f.laps.map(l=>l.role).lastIndexOf("main");f.laps.splice(last+1,0,{d:ref[0].d,t,hr:null,role:"main",est:1})}
   else if(M.length){const last=f.laps.map(l=>l.role).lastIndexOf("main");f.laps.splice(last,1)}swimFixDraw()}
@@ -1937,10 +1942,27 @@ function ghSnapshot(){
     programme:{edits:L("ironmax.wkedit"),sched:L("ironmax.sched"),deload:L("ironmax.deload")},
     zwift:L("ironmax.zw"),night:L("ironmax.night"),seen:L("ironmax.seen"),ready:L("ironmax.ready"),best:L("ironmax.best"),food:L("ironmax.food"),swimfix:L("ironmax.swimfix"),blkfix:L("ironmax.blkfix"),bike:L("ironmax.bike"),mobilite:L("delie.v1")};
 }
+/* Boîte de dépôt : corrections préparées par Claude dans ton dépôt privé (inbox.json), appliquées une seule fois.
+   Seuls des types connus sont acceptés (corrections de tours de natation) ; rien d'autre n'est exécuté. */
+async function ghInbox(h){
+  const r=await fetch("https://api.github.com/repos/"+GH.repo+"/contents/inbox.json",{headers:h,cache:"no-store"});if(!r.ok)return;
+  const j=await r.json(),box=JSON.parse(decodeURIComponent(escape(atob(String(j.content||"").replace(/\n/g,"")))));
+  const done=lsGet("ironmax.inbox",{}),ids=[];
+  (box.items||[]).forEach(it=>{if(!it||!it.key||done[it.key])return;
+    if(it.type==="swimfix"&&it.id&&Array.isArray(it.laps)){
+      const laps=it.laps.map(l=>({d:Math.max(0,+l.d||0),t:Math.max(0,+l.t||0),hr:Math.max(0,+l.hr||0),w:l.role==="main",role:SWLAB[l.role]?l.role:"autre"})).filter(l=>l.d>0&&l.t>0);
+      if(laps.length){SWIMFIX[String(it.id)]={laps,watch:+it.watch||null,at:Date.now(),src:"claude"};ids.push(String(it.id))}}
+    done[it.key]=Date.now()});
+  lsSet("ironmax.inbox",done);
+  if(ids.length){lsSet("ironmax.swimfix",SWIMFIX);ids.forEach(id=>delete ANA[id]);recompute();
+    ids.forEach(id=>{const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===id);if(a){const r2=swimAna(a);if(r2)ANA[a.id]=r2}});lsSet("ironmax.ana",ANA);
+    toast(ids.length>1?ids.length+" séances de natation corrigées par Claude ✓":"Natation corrigée par Claude ✓");render()}
+}
 async function ghPush(manual){
   if(!GH.token||!GH.repo||GHBUSY)return;GHBUSY=true;GH.err="";
   try{
     const url="https://api.github.com/repos/"+GH.repo+"/contents/state.json",h={Authorization:"Bearer "+GH.token,Accept:"application/vnd.github+json"};
+    try{await ghInbox(h)}catch(e){}
     let sha;const g=await fetch(url,{headers:h});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw new Error("GitHub "+g.status+(g.status===401?" (jeton refusé)":g.status===403?" (droits insuffisants)":""));
     const txt=JSON.stringify(ghSnapshot(),null,1),b64=btoa(unescape(encodeURIComponent(txt)));
     const r=await fetch(url,{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},h),body:JSON.stringify({message:"Ironmax "+new Date().toLocaleString("fr-FR"),content:b64,sha})});
