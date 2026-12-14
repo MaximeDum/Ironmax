@@ -1319,7 +1319,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.72"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.73"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1376,7 +1376,7 @@ function planTarget(s){
   if(bike||s.d==="course")return {sport:s.d,n:0,target:0};
   return null;
 }
-const AV=21; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
+const AV=22; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
 /* Dérive de la Z2 après les blocs (sorties longues) : FC en Z2 avant le 1er bloc vs après le dernier, à puissance comparable */
 function z2DriftOf(st,ftp){const w=st.watts,h=st.heartrate;if(!w||!h||!ftp)return null;const n=Math.min(w.length,h.length);if(n<3600)return null;
   const sm=k=>{const o=new Array(n);let acc=0;for(let i=0;i<n;i++){acc+=(w[i]||0);if(i>=k)acc-=(w[i-k]||0);o[i]=acc/Math.min(i+1,k)}return o},w30=sm(30),w60=sm(60);
@@ -1424,7 +1424,7 @@ async function analyzeRecent(acts){
       // dérive jugée avec le contexte : au lendemain d'une grosse séance (charge ≥ 120), jusqu'à 8 % est attendu
       if(res.sum&&res.sum.drift!=null&&!res.sum.n&&res.sum.drift>5&&res.sum.drift<=8){const prev=addDays(a.date,-1),ld=acts.filter(x=>x.date===prev).reduce((t,x)=>t+(x.icu_training_load||0),0);
         if(ld>=120){res.verdict="ok";res.comment=res.comment.replace("marquée : chaleur, hydratation ou fatigue","attendue au lendemain de ta grosse séance d'hier")}}
-      ANA[a.id]={title:ps.title,comment:res.comment+(estPart>.02?` · Puissance estimée par la FC sur ${Math.round(estPart*((a.elapsed_time||a.moving_time)/60))} min (capteur décroché).`:"")+(a.parts?` · Séance en ${a.parts.length} parties, analysée d'un seul tenant.`:"")+(outdoorRide(a)&&res.reps.length?" · Blocs en puissance normalisée (sortie extérieure, roue libre comprise).":""),verdict:res.verdict,est:estPart>.02?1:0,reps:(res.z2?[[res.z2[0],Math.round(res.z2[1]*100)/100,Math.round(res.z2[2]),0,"Z2"]]:[]).concat(res.reps.map(r=>[r.dur,Math.round(r.v*100)/100,Math.round(r.hr),0,r.label||null,r.gps?1:0,r.s!=null?Math.round(r.s):null])),recs:res.recs.map(r=>[r.dur,Math.round(r.drop60)]),gps:res.gpsJ?[res.gpsJ.n,Math.round(res.gpsJ.raw),Math.round(res.gpsJ.fix)]:undefined,ou:res.reps.some(r=>r.ou)?res.reps.map(r=>r.ou?[r.ou.pk,r.ou.tr,r.ou.pU,r.ou.pO]:null):undefined,sum:res.sum,sport:a.sp,date:a.date,av:AV,fixAt:bf?bf.at:undefined,z2d:(a.sp==="velo"&&["long","brick","sim"].includes(ps.k))?(()=>{try{return z2DriftOf({watts:st.watts,heartrate:st.heartrate},INP.ftp)}catch(e){return null}})():null};
+      ANA[a.id]={title:ps.title,comment:res.comment+(estPart>.02?` · Puissance estimée par la FC sur ${Math.round(estPart*((a.elapsed_time||a.moving_time)/60))} min (capteur décroché).`:"")+(a.parts?` · Séance en ${a.parts.length} parties, analysée d'un seul tenant.`:"")+(outdoorRide(a)&&res.reps.length?" · Blocs en puissance normalisée (sortie extérieure, roue libre comprise).":""),verdict:res.verdict,est:estPart>.02?1:0,reps:(res.z2?[[res.z2[0],Math.round(res.z2[1]*100)/100,Math.round(res.z2[2]),0,"Z2",0,null,res.z2[3]||0,res.z2[4]||0]]:[]).concat(res.reps.map(r=>[r.dur,Math.round(r.v*100)/100,Math.round(r.hr),0,r.label||null,r.gps?1:0,r.s!=null?Math.round(r.s):null])),recs:res.recs.map(r=>[r.dur,Math.round(r.drop60)]),gps:res.gpsJ?[res.gpsJ.n,Math.round(res.gpsJ.raw),Math.round(res.gpsJ.fix)]:undefined,ou:res.reps.some(r=>r.ou)?res.reps.map(r=>r.ou?[r.ou.pk,r.ou.tr,r.ou.pU,r.ou.pO]:null):undefined,sum:res.sum,sport:a.sp,date:a.date,av:AV,fixAt:bf?bf.at:undefined,z2d:(a.sp==="velo"&&["long","brick","sim"].includes(ps.k))?(()=>{try{return z2DriftOf({watts:st.watts,heartrate:st.heartrate},INP.ftp)}catch(e){return null}})():null};
     }catch(e){}
   }
   const keys=Object.keys(ANA).sort((x,y)=>(ANA[x].date<ANA[y].date?1:-1));keys.slice(80).forEach(k=>delete ANA[k]);lsSet("ironmax.ana",ANA);
@@ -2597,11 +2597,15 @@ function repPool(sport){const out={};
 function repX(sport,r){if(sport==="velo")return r[1]/INP.ftp;if(sport==="course"){const v140=1000/((LIVE&&LIVE.p140)||330);return r[1]/v140}return null}
 // durée du bloc : la FC moyenne d'un bloc long est plus haute (elle monte pendant tout le bloc) → ~0,2 bpm par minute au-delà de 15'
 const DURC=d=>d?0.2*(Math.max(5,Math.min(60,d/60))-15):0;
-function repRows(sport,reps){let k=0;return reps.filter(r=>r[2]>60&&r[1]>0).map(r=>{const z2=r[4]==="Z2";return {x:repX(sport,r),i:z2?k:k++,hr:r[2],z2,dur:r[0]}})}
+function repRows(sport,reps){let k=0;const W=reps.filter(r=>r[2]>60&&r[1]>0&&r[4]!=="Z2"),wx=W.length?W.reduce((t,r)=>t+repX(sport,r)*r[0],0)/W.reduce((t,r)=>t+r[0],0):0;
+  return reps.filter(r=>r[2]>60&&r[1]>0).map(r=>{const z2=r[4]==="Z2";
+    /* Z2 faite après des blocs intenses : le cœur reste ~5 bpm plus haut (inertie après le seuil), au prorata de la part « après » et du travail fait */
+    const post=z2&&r[7]?r[7]*Math.min(1,(r[8]||0)/30)*(wx>=.85?1:wx>=.75?.5:0):0;
+    return {x:repX(sport,r),i:z2?k:k++,hr:r[2],z2,dur:r[0],post:5*post}})}
 const HRM={};
 function hrModel(sport,exDate){const key=sport+"|"+exDate+"|"+(LIVE&&LIVE.ev)+"|"+INP.ftp+"|"+(LIVE&&LIVE.p140)+"|"+Object.keys(ANA).length;   // l'échelle de la course dépend de l'allure à 140 bpm : elle doit faire partie de la cléif(key in HRM)return HRM[key];
   const pool=repPool(sport),pts=[];let ns=0;Object.keys(pool).forEach(d=>{if(d>=exDate)return;   // FC attendue = ce que tes séances PASSÉES prédisaient : une note ne change plus après coup
-    const rr=repRows(sport,pool[d]);if(rr.length){ns++;rr.forEach(r=>pts.push(Object.assign({},r,{hr:r.hr-(r.z2?0:DURC(r.dur))})))}});
+    const rr=repRows(sport,pool[d]);if(rr.length){ns++;rr.forEach(r=>pts.push(Object.assign({},r,{hr:r.hr-(r.z2?r.post:DURC(r.dur))})))}});
   let m=null;
   if(ns>=3&&pts.length>=6){
     // moindres carrés sur [1, x, rang]
@@ -2618,7 +2622,7 @@ function hrExpect(x){if(!x||!x.reps||!["velo","course"].includes(x.sport))return
   const lowC=x.sport==="velo"&&/endurance de force|\b6[0-9]\s*[-–]\s*[67][0-9]\s*rpm/i.test((x.title||"")+" "+(x.name||""))?6:0;
   // blocs insérés dans une sortie longue (≥ 45' de Z2 dans la séance) : le cœur part d'une base déjà montée → +3 bpm
   const rr=repRows(x.sport,x.reps),longCtx=rr.some(r=>r.z2&&r.dur>=2700)?3:rr.some(r=>r.z2&&r.dur>=1800)?2:0;   // blocs après ≥ 30' de Z2 : base cardiaque déjà montée
-  return rr.map(r=>{const ex=m.f(r.x,r.i)-(r.z2?0:lowC)+(r.z2?Math.max(0,r.dur/60-45)*.04:DURC(r.dur))+longCtx;   /* Z2 de plus de 45' : dérive lente ~+2,5 bpm/h */return {exp:ex,d:r.hr-ex,z2:r.z2}})}
+  return rr.map(r=>{const ex=m.f(r.x,r.i)-(r.z2?0:lowC)+(r.z2?Math.max(0,r.dur/60-45)*.04+r.post:DURC(r.dur))+longCtx;   /* Z2 de plus de 45' : dérive lente ~+2,5 bpm/h */return {exp:ex,d:r.hr-ex,z2:r.z2}})}
 // « Incroyable » : séance déjà Excellente ET chaque bloc de travail ≥ 3 bpm sous l'attendu, moyenne ≥ 5 bpm sous l'attendu
 function isIncredible(x,grade){if(grade!=="Excellente")return false;const e=hrExpect(x);if(!e)return false;const w=e.filter(r=>!r.z2);if(!w.length)return false;
   if(w.every(r=>r.d<=-3)&&w.reduce((t,r)=>t+r.d,0)/w.length<=-4)return true;

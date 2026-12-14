@@ -185,7 +185,11 @@
     // --- partie continue (Z2) : hors 10 premières et 10 dernières minutes, hors blocs et 3 min après chaque bloc
     { const inRep = new Uint8Array(val.length); reps.forEach(s => { for (let k = s[0]; k < Math.min(val.length, s[1] + 180); k++) inRep[k] = 1; });
       const idx = []; for (let k = 600; k < val.length - 600; k++) if (!inRep[k] && val[k] > 0) idx.push(k);
-      if (idx.length >= 600) { const v = mean(idx.map(k => val[k])), h = mean(idx.map(k => hr[k]).filter(x => x > 30)); res.z2 = [idx.length, v, h]; } }
+      if (idx.length >= 600) { const v = mean(idx.map(k => val[k])), h = mean(idx.map(k => hr[k]).filter(x => x > 30));
+        // part de cette Z2 faite APRÈS les blocs (le cœur y reste plus haut), et minutes de travail qui la précèdent
+        const lastEnd = reps.length ? reps[reps.length - 1][1] : Infinity, post = idx.filter(k => k >= lastEnd).length / idx.length;
+        const workMin = reps.reduce((t, r) => t + (r[1] - r[0]), 0) / 60;
+        res.z2 = [idx.length, v, h, Math.round(post * 100) / 100, Math.round(workMin)]; } }
     // contrôle GPS (course) : un bloc nettement plus lent avec la même puissance, la même FC → allure estimée depuis la puissance
     if (!isBike && res.reps.length >= 3 && res.reps.every(x => x.pw > 0)) {
       const med = arr => { const s = arr.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
