@@ -990,6 +990,7 @@ document.addEventListener("click",ev=>{
     case"vpdet":vpDetail(+v);break;
     case"sessdet":sessDetail(v);break;
     case"share":shareWeek(v);break;
+    case"sharesess":shareSess(v);break;
     case"capdet":capDetail();break;
     case"quote":QOFF++;render();break;
     case"andetail":AN_RANGE=90;anDetail(v);break;
@@ -1318,7 +1319,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.62"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.63"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1521,7 +1522,7 @@ function swimAna(a){
   const kind=swimKind(a),feel=ps?(ps.p.light?"facile":({"1":"facile","2":"modere","3":"facile","4":"soutenu"})[ps.p.var]||"modere"):null;
   const v=ps?((PLAN.swim||{})[ps.p.var]||null):null,parts=v&&ps.p.m?swimParts(v[1],ps.p.m):null,planMain=parts?parts.find(x=>x.main):null;
   const M=swimMainOf(a);if(!M)return Object.assign(freeAnalysis(a)||{},{sport:"nat",date:a.date});
-  const tot=Math.round(a.distance||0),pctD=ps&&ps.p.m?tot/ps.p.m*100:100;
+  const tot=Math.round(M.laps?M.laps.reduce((t,l)=>t+(+l.d||0),0):(a.distance||0)),pctD=ps&&ps.p.m?tot/ps.p.m*100:100;
   const zoneOf=hr=>!hr?null:(hr-INP.fcrest)/R<.55?"facile":(hr-INP.fcrest)/R<.68?"modéré":"soutenu",zone=zoneOf(M.hr);
   // séances comparables : même séance du programme, sinon même type (continu, fractionné…)
   const prev=withHist(LIVE&&LIVE.acts||[]).filter(x=>x.sp==="nat"&&!x.ow&&x.date<a.date&&x.id!==a.id&&x.distance>800).filter(x=>{const k=swimKind(x);return kind&&k===kind}).sort((x,y)=>x.date<y.date?1:-1).slice(0,3);
@@ -2817,6 +2818,52 @@ function sotwHtml(start){const b=sotw(start);if(!b)return "";const a=b.a;
   return `<button class="dc" data-act="sessdet" data-v="${a.id}" style="width:100%;text-align:left;border:1px solid #F5A524;margin-top:12px"><div class="dl" style="color:#F5A524">🏆 Séance de la semaine<small>${esc(DAYS[(new Date(a.date+"T00:00:00").getDay()+6)%7])} ${fdate(a.date)}</small></div>
     <div style="font-weight:800;font-size:16px;margin-top:6px">${D_IC[a.sp]} ${esc(a.name||"")}</div><div class="muted" style="font-size:12.5px;margin-top:2px">${hm((a.moving_time||0)/60)}${a.distance?" · "+(a.sp==="nat"?Math.round(a.distance)+" m":frn((a.distance/1000).toFixed(1))+" km"):""} · ${esc(intensTxt(a))}${b.g?" · "+b.g:""}</div>
     <div style="font-size:13.5px;margin-top:8px;line-height:1.45">${esc(lead+more)}</div></button>`}
+/* --- Récap d'une séance à partager (format iPhone, à capturer pour Strava) --- */
+function shareSess(id){
+  const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===String(id));if(!a)return;
+  const {x,g}=actX(a),ps=plannedFor(a.date,a.sp,a),col=SPC[a.sp]||"#E4002B",nat=a.sp==="nat",bike=a.sp==="velo";
+  const nm=((ps&&ps.title)||(a.name||"").replace(/^Zwift\s*-\s*/,"").replace(/^(Morning|Lunch|Afternoon|Evening|Night)\s+/i,"")).replace(/\s*\((lun|mar|mer|jeu|ven|sam|dim)\.[^)]*\)\s*$/i,"");
+  const sf=nat&&SWIMFIX[a.id]&&SWIMFIX[a.id].laps,swD=sf?sf.reduce((t,l)=>t+(+l.d||0),0):a.distance,swT=sf?sf.reduce((t,l)=>t+(+l.t||0),0):(a.moving_time||0);
+  const indoor=bike&&(a.trainer||/Virtual/i.test(a.type||""));
+  const reps=(x.reps||[]).filter(r=>r&&r[0]>0&&r[1]>0),main=nat?reps.filter(r=>!r[4]||/^Bloc/.test(r[4])):reps;
+  const pace=v=>nat?toMMSS(100/v):bike?Math.round(v)+" W":paceKm(v*3.6);
+  const unit=nat?"/100 m":bike?"":"/km";
+  let head="";
+  if(main.length>1){const same=nat?main.every(r=>r[3]===main[0][3]):main.every(r=>Math.abs(r[0]-main[0][0])<20),T=main.reduce((t,r)=>t+r[0],0),D=nat?main.reduce((t,r)=>t+(r[3]||0),0):0;
+    const avg=nat?D/T:bike?main.reduce((t,r)=>t+r[1]*r[0],0)/T:main.reduce((t,r)=>t+r[1]*r[0],0)/T;
+    head=`${same?main.length+" × "+(nat?main[0][3]+" m":hm(main[0][0]/60)):main.length+" répétitions"} à <b>${pace(avg)}${unit}</b>`}
+  const hrs=main.filter(r=>r[2]>60).map(r=>r[2]),hrM=hrs.length?Math.round(hrs.reduce((p,q)=>p+q,0)/hrs.length):null;
+  const big=indoor||!swD?hm((a.moving_time||0)/60):nat?Math.round(swD).toLocaleString("fr-FR")+"<small> m</small>":frn((a.distance/1000).toFixed(1))+"<small> km</small>";
+  const st=(k,v)=>v?`<div class="ssd"><small>${k}</small><b>${v}</b></div>`:"";
+  const avgAll=nat&&swD?toMMSS(swT/(swD/100))+"/100":intensTxt(a);
+  const stats=(indoor?st("Distance",a.distance?frn((a.distance/1000).toFixed(1))+" km":""):st("Durée",hm((a.moving_time||0)/60)))+st(nat?"Allure moy.":bike?"Puissance":"Allure",avgAll)+st("FC moy.",a.average_heartrate?Math.round(a.average_heartrate)+" bpm":"");
+  /* barres : une par répétition, hauteur = vitesse (ou puissance), la plus rapide en couleur pleine */
+  let chart="";
+  if(main.length>=2&&main.length<=30){const W=360,H=120,n=main.length,bw=W/n,vals=main.map(r=>r[1]),mx=Math.max(...vals),mn=Math.min(...vals),lo=mn-(mx-mn||mx*.05)*1.2;
+    const Y=v=>H-8-(H-26)*(v-lo)/(mx-lo||1),best=vals.indexOf(mx),lbl=n<=10;
+    chart=`<svg viewBox="0 0 ${W} ${H+16}" style="width:100%;margin-top:14px">${main.map((r,i)=>{const y=Y(r[1]);return `<rect x="${i*bw+bw*.14}" y="${y}" width="${bw*.72}" height="${H-y}" rx="3" fill="${col}" opacity="${i===best?1:.55}"/>${lbl?`<text x="${i*bw+bw/2}" y="${y-5}" text-anchor="middle" font-size="10.5" fill="rgba(255,255,255,.8)">${pace(r[1])}</text>`:""}<text x="${i*bw+bw/2}" y="${H+12}" text-anchor="middle" font-size="9.5" fill="rgba(255,255,255,.45)">${nat&&r[3]&&r[3]!==main[0][3]?r[3]:i+1}</text>`}).join("")}</svg>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.55);margin-top:2px"><span>${nat?"Allure de chaque répétition":bike?"Puissance de chaque bloc":"Allure de chaque bloc"}</span><span>${lbl?"":"de "+pace(nat||!bike?mn:mn)+" à "+pace(mx)+unit}</span></div>`}
+  const GC={Incroyable:"conic-gradient(#ff5f6d,#ffc371,#47e891,#4facfe,#c471f5,#ff5f6d)",Excellente:"#3DDC84",Bonne:"#9BE15D",Moyenne:"#F5A524",Nulle:"#E4002B"};
+  let el=$("#andet");if(!el){el=document.createElement("div");el.id="andet";document.body.appendChild(el)}
+  el.innerHTML=`<style>.ssp{max-width:400px;margin:0 auto;border-radius:28px;padding:22px 18px 16px;color:#fff;background:radial-gradient(120% 70% at 0% 0%,${col}55,transparent 62%),radial-gradient(90% 60% at 100% 100%,rgba(228,0,43,.25),transparent 60%),#0d0f14}
+    .ssp h1{font-family:var(--disp);font-size:13px;letter-spacing:.16em;text-transform:uppercase;margin:0;color:rgba(255,255,255,.65);display:flex;justify-content:space-between}
+    .sst{font-family:var(--disp);font-weight:800;font-size:24px;line-height:1.15;margin:14px 0 2px}.ssbig{font-family:var(--disp);font-weight:800;font-size:60px;line-height:1;margin:14px 0 0}.ssbig small{font-size:22px;color:rgba(255,255,255,.6)}
+    .ssg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}.ssd{background:rgba(255,255,255,.07);border-radius:14px;padding:9px 10px}.ssd small{display:block;font-size:10.5px;color:rgba(255,255,255,.6)}.ssd b{font-family:var(--disp);font-size:16px}
+    .ssm{margin-top:14px;font-size:15px;background:rgba(255,255,255,.06);border-left:3px solid ${col};border-radius:10px;padding:9px 12px}
+    .ssgr{display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:14px;background:rgba(255,255,255,.08);border-radius:99px;padding:6px 12px;margin-top:14px}.ssgr i{width:11px;height:11px;border-radius:50%;display:inline-block}</style>
+   <div class="andh"><button class="btn" data-act="andclose">‹ Retour</button><span class="muted" style="font-size:12px;margin-left:8px">Fais une capture d'écran 📸</span></div>
+   <div class="ssp"><h1><span>Ironmax</span><span>J-${daysTo("2027-06-27")}</span></h1>
+    <div class="sst">${D_IC[a.sp]||""} ${esc(nm)}</div>
+    <div style="font-size:12.5px;color:rgba(255,255,255,.6)">${new Date(a.start_date_local||a.date).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})}</div>
+    <div class="ssbig">${big}</div>
+    <div class="ssg">${stats}</div>
+    ${head?`<div class="ssm">${head}${hrM?` <span style="color:rgba(255,255,255,.6)">· FC ${hrM}</span>`:""}</div>`:""}
+    ${chart}
+    ${!head&&ANA[a.id]&&ANA[a.id].sum&&ANA[a.id].sum.drift!=null&&a.sp!=="nat"?`<div class="ssm">Dérive cardiaque <b>${ANA[a.id].sum.drift>=0?"+":"−"}${frn(Math.abs(ANA[a.id].sum.drift).toFixed(1))} %</b> <span style="color:rgba(255,255,255,.6)">· ${Math.abs(ANA[a.id].sum.drift)<3?"très stable":Math.abs(ANA[a.id].sum.drift)<5?"stable":"en hausse"}</span></div>`:""}
+    ${g?`<div class="ssgr"><i style="background:${GC[g]||"#888"}"></i>Note Ironmax : ${g}</div>`:""}
+    <div style="font-size:10.5px;color:rgba(255,255,255,.4);margin-top:14px;text-align:right">Objectif Ironman · 27 juin 2027</div>
+   </div>`;
+  el.classList.add("show");document.body.style.overflow="hidden";el.scrollTop=0}
 /* --- Récap à partager : une page au format iPhone, à capturer --- */
 function shareWeek(start){
   const L=wkActs(start),pw=PLAN&&PLAN.weeks.find(x=>x.start===start),done=doneWeekH(start),tot=sumH(done)+(done.mob||0),b=sotw(start);
@@ -3123,7 +3170,7 @@ async function sessDetail(id){
   const head=`<div class="andh"><button class="btn" data-act="andclose">‹ Retour</button></div>
     <div class="dc"><div class="t" style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><h3 style="margin:0;font-size:18px">${(typeof D_IC!=="undefined"&&D_IC[a.sp])||""} ${esc(a.name||"")}</h3>${g?(g==="Incroyable"?`<span class="st inc">✨ Incroyable</span>`:`<span class="st ${x.verdict}">${g}</span>`):""}</div>
     <div class="muted" style="font-size:12.5px;margin-top:2px">${new Date(a.start_date_local).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})} · ${new Date(a.start_date_local).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}${ps?" · prévu : "+esc(ps.title):""}${a.parts?" · "+a.parts.length+" parties":""}</div>${stats}
-    ${a.description?`<div class="muted" style="font-size:12.5px;margin-top:8px;white-space:pre-wrap">📝 ${esc(a.description)}</div>`:""}</div>`;
+    ${a.description?`<div class="muted" style="font-size:12.5px;margin-top:8px;white-space:pre-wrap">📝 ${esc(a.description)}</div>`:""}<button class="btn wide" style="margin-top:10px" data-act="sharesess" data-v="${a.id}">📸 Partager la séance</button></div>`;
   const deb=`<div class="dc"><div class="dl">Débrief</div>${x.comment?fmtComment(x.comment,g==="Incroyable"?"inc":x.verdict||""):""}${repTable(x)}${x.feel?`<div style="font-size:13px;margin-top:8px">Ressenti : <b>${esc(x.feel)}</b></div>`:""}${(()=>{const nc=nightCtx(a.date);return nc?`<div class="muted" style="font-size:12.5px;margin-top:4px">🌙 ${esc(nc.txt)}</div>`:""})()}</div>`;
   let el=$("#andet");if(!el){el=document.createElement("div");el.id="andet";document.body.appendChild(el)}
   const paint=s=>{let body="";
