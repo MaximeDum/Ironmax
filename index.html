@@ -1319,7 +1319,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.71"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.72"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1843,10 +1843,12 @@ function zwBuild(s){
     if(!st){blk(`Endurance\n- 10m ramp ${P(.45)}-${P(.62)}%\n- ${Math.max(5,min-10)}m ${P(.62)}-${P(.70)}%`,min,"Z2",135);return done()}
     const rec=zMin(p.rec)||4,rw=P(k==="vo2"?.5:.55),od=p.oud||[3,2],cl=od[0]+od[1],cyc=Math.max(1,Math.round(st.d/cl));
     const setMin=p.ou?st.n*cyc*cl+(st.n-1)*rec:st.n*st.d+(st.n-1)*rec;warm();
-    {const m=Math.round(min-used-setMin-10);if(m>=5)blk(`Endurance\n- ${m}m ${P(.62)}-${P(.70)}%`,m,"Z2",135)}
+    const zm=Math.round(min-10-setMin-10);
     // la récup du dernier bloc est comprise dans le retour au calme
     if(p.ou){for(let i=0;i<st.n;i++){blk(`Bloc ${i+1} : over-unders\n${cyc}x\n- ${od[0]}m ${P(p.ou[0])}%${rpm}\n- ${od[1]}m ${P(p.ou[1])}%${rpm}`,cyc*cl,"blocs",zwCapOf(Math.min(1,Math.max(p.ou[0],p.ou[1]))));if(i<st.n-1)blk(`Récup\n- ${rec}m ${rw}% 90rpm`,rec,"récup",130)}}
     else{if(st.n>1)blk(`Corps de séance\n${st.n-1}x\n- ${st.d}m ${P(p.w)}%${rpm}\n- ${rec}m ${rw}% 90rpm`,(st.n-1)*(st.d+rec),"blocs",zwCapOf(p.w));blk(`${st.n>1?"Dernier bloc":"Bloc"}\n- ${st.d}m ${P(p.w)}%${rpm}`,st.d,"blocs",zwCapOf(p.w));if(st.n>1)cap("récup",130)}
+    /* le Z2 complémentaire vient après les blocs : l'intensité d'abord, le volume ensuite */
+    if(zm>=5)blk(`Endurance (après les blocs)\n- ${zm}m ${P(.62)}-${P(.70)}%`,zm,"Z2",135);
     cool();return done();
   }
   if(k==="tempo"){
@@ -2481,7 +2483,7 @@ function stepsBase(k,p,min,phase){
       if(!p.sets)return [["Endurance",hm(min)+" à "+Wr(.62,.70,"tempo")]];
       {const st=[["Échauffement","10' progressif"],["Corps de séance",p.sets+" à "+Wt(p.w,k)+" W"+(p.rpm?" · "+p.rpm+" rpm":"")+" · récup "+p.rec+" à "+Wt(.55,k)+" W"]];
       /* complète avec du Z2 pour que le détail corresponde à la durée prévue */
-      const gap=min-setsMin(p);if(gap>=5)st.splice(1,0,["Z2",gap+"' à "+Wr(.62,.70,"tempo")+" (échauffement prolongé, avant les blocs)"]);
+      const gap=min-setsMin(p);if(gap>=5)st.push(["Z2",gap+"' à "+Wr(.62,.70,"tempo")+" (après les blocs)"]);
       st.push(["Fin de séance","5' Z2 + 5' souple (récup du dernier bloc comprise)"]);return st}
     case"tempo":
       return p.tempo?[["Échauffement","10' progressif"],["Z2",Math.max(20,Math.round(min-20-(zMin(p.tempo)||10)))+"' à "+Wr(.64,.70,"tempo")],["Tempo",p.tempo+" à "+Wt(p.w,"tempo")+" W"],["Fin de séance","5' Z2 + 5' souple (récup du dernier bloc comprise)"]]:[["Z2 facile",hm(min)+" à "+Wt(p.w,"tempo")+" W max · cadence libre"]];
