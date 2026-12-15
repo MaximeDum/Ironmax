@@ -677,6 +677,7 @@ function render(){
   else if(UI.tab==="suivi")body=vSuivi();
   else body=vReglages();
   app.innerHTML=head+body;
+  app.querySelectorAll(".fatsc").forEach(el=>{el.scrollLeft=el.scrollWidth});
   app.querySelectorAll("[data-anim]").forEach(el=>{const e=EXM[el.dataset.anim];if(e)animate(el,e)});
   if(UI.tab==="programme"&&UI.scrollToday){UI.scrollToday=false;const r=$("#todayRow");if(r)setTimeout(()=>r.scrollIntoView({block:"start",behavior:"smooth"}),60)}
 }
@@ -1057,21 +1058,28 @@ function rules(D){
   const o={alert:0,warn:1,info:2};return m.sort((a,b)=>o[a[0]]-o[b[0]]).slice(0,3);
 }
 function fatChart(series,fx){
-  const W=320,H=110,pl=4,pr=4,pt=6,pb=18,n=series.length;
-  const top=fx&&fx.length?100:80,X=i=>pl+i*(W-pl-pr)/(n-1),Y=v=>pt+(H-pt-pb)*(1-v/top);
+  /* graphique glissable : 7 jours visibles, un jour = une colonne, faire glisser vers la gauche pour remonter le temps */
+  const n=series.length;if(!n)return"";const DW=44,pl=8,pr=14,pt=14,pb=30,H=150,W=pl+pr+(n-1)*DW,top=fx&&fx.length?100:80;
+  const X=i=>pl+i*DW,Y=v=>pt+(H-pt-pb)*(1-Math.min(top,Math.max(0,v))/top);
   const bands=[[0,20,"#1E3A2C"],[20,40,"#2A2F1E"],[40,60,"#3A2A1C"],[60,top,"#3A1C22"]];
-  let o=`<svg class="chart" viewBox="0 0 ${W} ${H}">`;
-  bands.forEach(b=>o+=`<rect x="${pl}" y="${Y(b[1])}" width="${W-pl-pr}" height="${Y(b[0])-Y(b[1])}" fill="${b[2]}" opacity=".55"/>`);
+  let o=`<div class="fatsc" style="overflow-x:auto;-webkit-overflow-scrolling:touch;margin:4px -4px 0;scrollbar-width:none"><svg class="chart" viewBox="0 0 ${W} ${H}" style="width:${W}px;max-width:none;height:${H}px">`;
+  bands.forEach(b=>o+=`<rect x="0" y="${Y(b[1])}" width="${W}" height="${Y(b[0])-Y(b[1])}" fill="${b[2]}" opacity=".55"/>`);
+  const ix={};series.forEach((p,i)=>ix[p.d]=i);
+  /* axe des jours : initiale du jour + date, séparateur le lundi */
+  series.forEach((p,i)=>{const dt=new Date(p.d+"T00:00:00"),dw=dt.getDay(),isT=i===n-1;
+    if(dw===1)o+=`<line x1="${X(i)-DW/2}" x2="${X(i)-DW/2}" y1="${pt}" y2="${H-pb}" stroke="rgba(255,255,255,.12)"/>`;
+    o+=`<text x="${X(i)}" y="${H-pb+13}" text-anchor="middle" font-size="10" fill="${isT?"#fff":"rgba(255,255,255,.6)"}" font-weight="${isT?700:400}">${isT?"Auj.":"DLMMJVS"[dw]}</text><text x="${X(i)}" y="${H-pb+25}" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.4)">${dt.getDate()===1||i===0?dt.toLocaleDateString("fr-FR",{day:"numeric",month:"short"}):dt.getDate()}</text>`});
   const pts=series.map((p,i)=>X(i).toFixed(1)+","+Y(p.v).toFixed(1)).join(" ");
   o+=`<polygon points="${X(0)},${Y(0)} ${pts} ${X(n-1)},${Y(0)}" fill="var(--acc)" opacity=".12"/><polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
-  const l=series[n-1];o+=`<circle cx="${X(n-1)}" cy="${Y(l.v)}" r="4" fill="var(--acc)" stroke="var(--card)" stroke-width="2"/>`;
-  if(fx&&fx.length){const ix={};series.forEach((p,i)=>ix[p.d]=i);
-    const line=(k,col,dash)=>{const P=fx.filter(q=>ix[q.d]!=null).map(q=>X(ix[q.d]).toFixed(1)+","+Y(Math.min(100,q[k])).toFixed(1)).join(" ");return P?`<polyline points="${P}" fill="none" stroke="${col}" stroke-width="1.6" ${dash?'stroke-dasharray="3 2"':""} stroke-linejoin="round" opacity=".95"/>`:""};
+  if(fx&&fx.length){const line=(k,col,dash)=>{const P=fx.filter(q=>ix[q.d]!=null).map(q=>X(ix[q.d]).toFixed(1)+","+Y(q[k]).toFixed(1)).join(" ");return P?`<polyline points="${P}" fill="none" stroke="${col}" stroke-width="1.8" ${dash?'stroke-dasharray="3 2"':""} stroke-linejoin="round"/>`:""};
     o+=line("a","#5AA9FF",1)+line("m","#F5A524",0);
-    const lf=fx[fx.length-1];if(ix[lf.d]!=null){o+=`<circle cx="${X(ix[lf.d])}" cy="${Y(lf.a)}" r="3" fill="#5AA9FF"/><circle cx="${X(ix[lf.d])}" cy="${Y(lf.m)}" r="3" fill="#F5A524"/>`}}
-  let mx=0;series.forEach((p,i)=>{if(p.v>series[mx].v)mx=i});
-  o+=`<text x="${X(mx)}" y="${Y(series[mx].v)-6}" text-anchor="middle">pic ${series[mx].v}</text>`;
-  o+=`<text x="${pl}" y="${H-4}">${fdate(series[0].d)}</text><text x="${W-pr}" y="${H-4}" text-anchor="end">${fdate(l.d)}</text></svg>`;
+    fx.forEach(q=>{if(ix[q.d]==null)return;o+=`<circle cx="${X(ix[q.d])}" cy="${Y(q.m)}" r="2.6" fill="#F5A524"/><circle cx="${X(ix[q.d])}" cy="${Y(q.a)}" r="2.2" fill="#5AA9FF"/>`})}
+  series.forEach((p,i)=>{o+=`<circle cx="${X(i)}" cy="${Y(p.v)}" r="2.8" fill="var(--acc)"/>`});
+  /* valeurs du jour */
+  const l=series[n-1],lf=fx&&fx.length&&fx[fx.length-1];
+  o+=`<circle cx="${X(n-1)}" cy="${Y(l.v)}" r="4.5" fill="var(--acc)" stroke="var(--card)" stroke-width="2"/>`;
+  if(lf&&lf.d===l.d){o+=`<circle cx="${X(n-1)}" cy="${Y(lf.m)}" r="4" fill="#F5A524" stroke="var(--card)" stroke-width="2"/><circle cx="${X(n-1)}" cy="${Y(lf.a)}" r="3.6" fill="#5AA9FF" stroke="var(--card)" stroke-width="2"/>`}
+  o+=`</svg></div><div class="muted" style="font-size:10.5px;text-align:right;margin-top:-2px">← glisse pour voir les jours précédents</div>`;
   return o;
 }
 let CAPGEO=null;
@@ -1325,7 +1333,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.74"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.75"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
