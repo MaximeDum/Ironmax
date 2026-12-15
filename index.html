@@ -992,6 +992,8 @@ document.addEventListener("click",ev=>{
     case"sessdet":sessDetail(v);break;
     case"share":shareWeek(v);break;
     case"sharesess":shareSess(v);break;
+    case"rename":{const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===String(v));if(!a)break;const nv=prompt("Titre de la séance (vide = titre d'origine)",a.name||"");
+      if(nv!==null){if(nv.trim())NAMES[a.id]=nv.trim();else delete NAMES[a.id];lsSet("ironmax.names",NAMES);a.name=NAMES[a.id]||cleanName(a.rawName);recompute();render();sessDetail(a.id);toast("Titre mis à jour ✓")}break}
     case"capdet":capDetail();break;
     case"quote":QOFF++;render();break;
     case"andetail":AN_RANGE=90;anDetail(v);break;
@@ -1333,7 +1335,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.75"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.76"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1484,6 +1486,9 @@ function fillPowerDropouts(st,date){
 async function apiGetAbs(url){const r=await fetch(url,{headers:{Authorization:"Basic "+btoa("API_KEY:"+CFG.key)}});if(!r.ok)throw new Error(r.status);return r.json()}
 /* ============ RESSENTI APRÈS SYNCHRO ============ */
 let SWIMFIX=lsGet("ironmax.swimfix",{});
+/* titres de séance : ceux que tu choisis (ou récupérés de Strava) priment ; sinon le titre d'Intervals, sans le préfixe « Intervals icu: » ajouté par Zwift */
+let NAMES=lsGet("ironmax.names",{});
+const cleanName=n=>String(n||"").replace(/\bIntervals[ .]?icu\s*:\s*/i,"").replace(/\s{2,}/g," ").trim();
 let BLKFIX=lsGet("ironmax.blkfix",{});   // blocs course/vélo corrigés à la main : {id:{laps:[[début,fin] en s],at}}
 let BIKE=lsGet("ironmax.bike",{}); // vélo utilisé par sortie dehors : "aeroad" (capteur de puissance) ou "look" (sans capteur)
 const BIKES=[["aeroad","Aeroad","capteur de puissance"],["look","Look 566","sans capteur"]];
@@ -1955,7 +1960,7 @@ function ghSnapshot(){
   const L=k=>lsGet(k,null);
   return {app:"Ironmax",version:APPV,ev:EV,at:new Date().toISOString(),
     athlete:CFG.athlete||null,inputs:INP,adjust:L(LSK.adj),
-    intervals:L(LSK.raw),live:LIVE,capHist:L(LSK.caph),analyses:L("ironmax.ana"),feel:L("ironmax.feel"),
+    intervals:L(LSK.raw),live:LIVE,capHist:L(LSK.caph),analyses:L("ironmax.ana"),feel:L("ironmax.feel"),names:L("ironmax.names"),
     programme:{edits:L("ironmax.wkedit"),sched:L("ironmax.sched"),deload:L("ironmax.deload")},
     zwift:L("ironmax.zw"),night:L("ironmax.night"),seen:L("ironmax.seen"),ready:L("ironmax.ready"),best:L("ironmax.best"),food:L("ironmax.food"),swimfix:L("ironmax.swimfix"),blkfix:L("ironmax.blkfix"),bike:L("ironmax.bike"),mobilite:L("delie.v1")};
 }
@@ -1969,8 +1974,9 @@ async function ghInbox(h){
     if(it.type==="swimfix"&&it.id&&Array.isArray(it.laps)){
       const laps=it.laps.map(l=>({d:Math.max(0,+l.d||0),t:Math.max(0,+l.t||0),hr:Math.max(0,+l.hr||0),w:l.role==="main",role:SWLAB[l.role]?l.role:"autre"})).filter(l=>l.d>0&&l.t>0);
       if(laps.length){SWIMFIX[String(it.id)]={laps,watch:+it.watch||null,at:Date.now(),src:"claude"};ids.push(String(it.id))}}
+    if(it.type==="rename"&&it.id&&typeof it.name==="string"&&it.name.trim()){NAMES[String(it.id)]=it.name.trim().slice(0,120);lsSet("ironmax.names",NAMES);ids.ren=(ids.ren||0)+1}
     done[it.key]=Date.now()});
-  lsSet("ironmax.inbox",done);
+  lsSet("ironmax.inbox",done);if(ids.ren&&!ids.length){recompute();toast(ids.ren+" titre(s) de séance mis à jour ✓");render()}
   if(ids.length){lsSet("ironmax.swimfix",SWIMFIX);ids.forEach(id=>delete ANA[id]);recompute();
     ids.forEach(id=>{const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===id);if(a){const r2=swimAna(a);if(r2)ANA[a.id]=r2}});lsSet("ironmax.ana",ANA);
     toast(ids.length>1?ids.length+" séances de natation corrigées par Claude ✓":"Natation corrigée par Claude ✓");render()}
@@ -2017,7 +2023,7 @@ async function ghRestore(){
   const put=(k,v)=>{if(v!=null)localStorage.setItem(k,JSON.stringify(v))};
   put(LSK.inp,d.inputs);put(LSK.adj,d.adjust);put(LSK.raw,d.intervals);put(LSK.caph,d.capHist);put("ironmax.ana",d.analyses);put("ironmax.feel",d.feel);
   const pg=d.programme||{};put("ironmax.wkedit",pg.edits);put("ironmax.sched",pg.sched);put("ironmax.deload",pg.deload);
-  put("ironmax.zw",d.zwift);put("ironmax.night",d.night);put("ironmax.seen",d.seen);put("ironmax.ready",d.ready);put("ironmax.best",d.best);put("ironmax.food",d.food);put("ironmax.swimfix",d.swimfix);put("ironmax.blkfix",d.blkfix);put("ironmax.bike",d.bike);put("delie.v1",d.mobilite);
+  put("ironmax.zw",d.zwift);put("ironmax.night",d.night);put("ironmax.seen",d.seen);put("ironmax.ready",d.ready);put("ironmax.best",d.best);put("ironmax.food",d.food);put("ironmax.swimfix",d.swimfix);put("ironmax.names",d.names);put("ironmax.blkfix",d.blkfix);put("ironmax.bike",d.bike);put("delie.v1",d.mobilite);
   if(d.athlete&&!CFG.athlete){CFG.athlete=d.athlete;lsSet(LSK.cfg,CFG)}
   localStorage.removeItem(LSK.live);location.reload();
 }
@@ -2183,7 +2189,7 @@ function recompute(){
   {const r0=lsGet(LSK.raw,null);if(r0)runCalibrate(withHist((r0.acts||[]).filter(a=>a&&a.start_date_local).map(a=>fixAct(Object.assign({},a,{date:a.start_date_local.slice(0,10),sp:sportOfA(a)})))))}
   const raw=lsGet(LSK.raw,null)||(DATA&&DATA.extra&&DATA.extra.length?{acts:[],well:[]}:null);if(!raw)return;
   const B=(DATA&&DATA.base)||null;
-  const acts=mergeSplit(dedupe(withExtra(raw.acts||[]).filter(a=>a&&a.start_date_local).map(a=>fixAct(Object.assign({},a,{date:a.start_date_local.slice(0,10),sp:sportOfA(a)}))))).map(a=>Object.assign(a,{load:actLoad(a)}));
+  const acts=mergeSplit(dedupe(withExtra(raw.acts||[]).filter(a=>a&&a.start_date_local).map(a=>fixAct(Object.assign({},a,{date:a.start_date_local.slice(0,10),sp:sportOfA(a)}))))).map(a=>Object.assign(a,{load:actLoad(a),rawName:a.name,name:NAMES[a.id]||cleanName(a.name)}));
   const well={};(raw.well||[]).forEach(w=>{if(w&&w.id)well[w.id]=w});
   const today=dkey(new Date());
   // CTL/ATL quotidiens
@@ -3220,7 +3226,7 @@ async function sessDetail(id){
     ${sim.map(s=>{const sa=ANA[s.id],sx=withClaude({id:s.id,date:s.date,sport:s.sp,reps:sa&&sa.reps,comment:sa?sa.comment:"",verdict:sa&&sa.verdict});return `<tr><td>${fdate(s.date).replace(/\.$/,"")}</td><td>${hm((s.moving_time||0)/60)}</td><td>${intensTxt(s)}</td><td>${s.average_heartrate?Math.round(s.average_heartrate):"—"}</td><td>${sx.verdict?gradeOf(sx):"—"}</td></tr>`}).join("")}</table></details>
     ${e0&&eM?`<div style="font-size:13px;margin-top:8px">Efficacité cardiaque (${a.sp==="velo"?"puissance":"vitesse"} par battement) : <b class="${e0>=eM*1.02?"hrg":e0<=eM*.98?"hrb":""}">${e0>=eM?"+":"−"}${Math.abs(Math.round((e0/eM-1)*100))} %</b> par rapport à la moyenne de ces séances.</div>`:""}</div>`:"";
   const head=`<div class="andh"><button class="btn" data-act="andclose">‹ Retour</button></div>
-    <div class="dc"><div class="t" style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><h3 style="margin:0;font-size:18px">${(typeof D_IC!=="undefined"&&D_IC[a.sp])||""} ${esc(a.name||"")}</h3>${g?(g==="Incroyable"?`<span class="st inc">✨ Incroyable</span>`:`<span class="st ${x.verdict}">${g}</span>`):""}</div>
+    <div class="dc"><div class="t" style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><h3 style="margin:0;font-size:18px" data-act="rename" data-v="${a.id}">${(typeof D_IC!=="undefined"&&D_IC[a.sp])||""} ${esc(a.name||"")} <span style="font-size:13px;opacity:.5">✏️</span></h3>${g?(g==="Incroyable"?`<span class="st inc">✨ Incroyable</span>`:`<span class="st ${x.verdict}">${g}</span>`):""}</div>
     <div class="muted" style="font-size:12.5px;margin-top:2px">${new Date(a.start_date_local).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})} · ${new Date(a.start_date_local).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}${ps?" · prévu : "+esc(ps.title):""}${a.parts?" · "+a.parts.length+" parties":""}</div>${stats}
     ${a.description?`<div class="muted" style="font-size:12.5px;margin-top:8px;white-space:pre-wrap">📝 ${esc(a.description)}</div>`:""}<button class="btn wide" style="margin-top:10px" data-act="sharesess" data-v="${a.id}">📸 Partager la séance</button></div>`;
   const deb=`<div class="dc"><div class="dl">Débrief</div>${x.comment?fmtComment(x.comment,g==="Incroyable"?"inc":x.verdict||""):""}${repTable(x)}${x.feel?`<div style="font-size:13px;margin-top:8px">Ressenti : <b>${esc(x.feel)}</b></div>`:""}${(()=>{const nc=nightCtx(a.date);return nc?`<div class="muted" style="font-size:12.5px;margin-top:4px">🌙 ${esc(nc.txt)}</div>`:""})()}</div>`;
