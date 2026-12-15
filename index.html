@@ -1056,15 +1056,19 @@ function rules(D){
   const nt=D.physio.nextTest;if(nt){const n=daysTo(nt.d);if(n<=45)m.push(["info",nt.n+" dans "+n+" jours ("+fdate(nt.d)+")."])}
   const o={alert:0,warn:1,info:2};return m.sort((a,b)=>o[a[0]]-o[b[0]]).slice(0,3);
 }
-function fatChart(series){
+function fatChart(series,fx){
   const W=320,H=110,pl=4,pr=4,pt=6,pb=18,n=series.length;
-  const X=i=>pl+i*(W-pl-pr)/(n-1),Y=v=>pt+(H-pt-pb)*(1-v/80);
-  const bands=[[0,20,"#1E3A2C"],[20,40,"#2A2F1E"],[40,60,"#3A2A1C"],[60,80,"#3A1C22"]];
+  const top=fx&&fx.length?100:80,X=i=>pl+i*(W-pl-pr)/(n-1),Y=v=>pt+(H-pt-pb)*(1-v/top);
+  const bands=[[0,20,"#1E3A2C"],[20,40,"#2A2F1E"],[40,60,"#3A2A1C"],[60,top,"#3A1C22"]];
   let o=`<svg class="chart" viewBox="0 0 ${W} ${H}">`;
   bands.forEach(b=>o+=`<rect x="${pl}" y="${Y(b[1])}" width="${W-pl-pr}" height="${Y(b[0])-Y(b[1])}" fill="${b[2]}" opacity=".55"/>`);
   const pts=series.map((p,i)=>X(i).toFixed(1)+","+Y(p.v).toFixed(1)).join(" ");
   o+=`<polygon points="${X(0)},${Y(0)} ${pts} ${X(n-1)},${Y(0)}" fill="var(--acc)" opacity=".12"/><polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
   const l=series[n-1];o+=`<circle cx="${X(n-1)}" cy="${Y(l.v)}" r="4" fill="var(--acc)" stroke="var(--card)" stroke-width="2"/>`;
+  if(fx&&fx.length){const ix={};series.forEach((p,i)=>ix[p.d]=i);
+    const line=(k,col,dash)=>{const P=fx.filter(q=>ix[q.d]!=null).map(q=>X(ix[q.d]).toFixed(1)+","+Y(Math.min(100,q[k])).toFixed(1)).join(" ");return P?`<polyline points="${P}" fill="none" stroke="${col}" stroke-width="1.6" ${dash?'stroke-dasharray="3 2"':""} stroke-linejoin="round" opacity=".95"/>`:""};
+    o+=line("a","#5AA9FF",1)+line("m","#F5A524",0);
+    const lf=fx[fx.length-1];if(ix[lf.d]!=null){o+=`<circle cx="${X(ix[lf.d])}" cy="${Y(lf.a)}" r="3" fill="#5AA9FF"/><circle cx="${X(ix[lf.d])}" cy="${Y(lf.m)}" r="3" fill="#F5A524"/>`}}
   let mx=0;series.forEach((p,i)=>{if(p.v>series[mx].v)mx=i});
   o+=`<text x="${X(mx)}" y="${Y(series[mx].v)-6}" text-anchor="middle">pic ${series[mx].v}</text>`;
   o+=`<text x="${pl}" y="${H-4}">${fdate(series[0].d)}</text><text x="${W-pr}" y="${H-4}" text-anchor="end">${fdate(l.d)}</text></svg>`;
@@ -1301,7 +1305,9 @@ function vDash(){
   <div class="dc"><div class="dl">Fatigue accumulée<small>indice 0–100 · charge + sommeil et HRV</small></div><div class="big">${f.v}<small>/ 100 · ${fz}</small></div>
     <div class="gauge"><span style="width:20%;background:#2E7D5B"></span><span style="width:20%;background:#B59A2A"></span><span style="width:20%;background:#D9711C"></span><span style="width:40%;background:var(--acc)"></span><b style="left:${f.v}%"></b></div>
     <div class="gsc"><span style="width:20%">Faible</span><span style="width:20%">Modérée</span><span style="width:20%">Élevée</span><span style="width:40%">Très élevée</span></div>
-    ${fatChart(f.series)}
+    ${fatChart(f.series,f.fx)}
+    ${(()=>{const l=f.fx&&f.fx[f.fx.length-1];if(!l)return"";const lab=v=>v>=60?"très chargée":v>=40?"chargée":v>=20?"normale":"fraîche";const pm=(f.fx[f.fx.length-3]||{}).m,lj=v=>v>=55?"très lourdes":v>=35?"lourdes":pm!=null&&v-pm>=15?"en charge (↗ depuis 2 jours)":v>=15?"normales":"fraîches";
+      return `<div class="f muted" style="font-size:11.5px;margin-top:2px"><span style="color:var(--acc)">━</span> fatigue accumulée · <span style="color:#5AA9FF">╌</span> charge du moment (48 h) : <b style="color:#5AA9FF">${l.a}</b> ${lab(l.a)} · <span style="color:#F5A524">━</span> jambes : <b style="color:#F5A524">${l.m}</b> ${lj(l.m)}</div>`})()}
     <ul class="facts"><li><span>Charge récente (7 j)</span><b>${f.atl}</b></li><li><span>Charge de fond (42 j)</span><b>${f.ctl}</b></li><li><span>Forme</span><b>${f.form>0?"+":""}${f.form}</b></li><li><span>Sommeil, 7 nuits${f.sleepSrc?`<small style="display:block;font-size:11px">${esc(f.sleepSrc)}</small>`:""}</span><b>${f.sleep} · score ${f.sleepScore}</b></li><li><span>HRV de nuit (base)</span><b>${f.hrv} ms (${f.hrvBase})</b></li>${f.ans!=null?`<li><span>Charge nerveuse ANS, 3 nuits</span><b>${frn(f.ans)}</b></li>`:`<li><span>FC de repos, 7 nuits</span><b>${f.rhr} bpm</b></li>`}</ul></div>
   <div class="dc" style="position:relative"><button class="anmore" style="right:14px;top:14px" data-act="capdet">Détails ›</button><div class="dl" data-act="capdet" style="padding-right:80px;cursor:pointer">Cap sur l'Ironman<small>du tri M du 31 mai (0 %) à l'objectif minimum du 27 juin (100 %)</small></div><div class="big">${C.v} %<small>· attendu ${C.expNow!=null?C.expNow:Math.round(C.v-C.vsTraj)} % (${C.vsTraj>=0?"+":""}${frn(C.vsTraj)} pt)</small></div>
     ${capCursorBox(C)}
@@ -1319,7 +1325,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.73"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.74"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2208,7 +2214,21 @@ function recompute(){
   const prevF=snapF.filter(p=>!B||p.d<=B.asof).map(p=>p.v);
   const rawAt=i=>i>=0?rawF[i]:(prevF.length?prevF[Math.max(0,prevF.length+i)]:rawF[0]);
   const fat=days.map((x,i)=>({d:x.d,v:Math.round((rawAt(i-2)+rawAt(i-1)+rawF[i])/3)}));
-  const fser=snapF.filter(p=>!B||p.d<=B.asof).concat(fat).slice(-50);const fnow=fser.length?fser[fser.length-1].v:0;
+  const fser=snapF.filter(p=>!B||p.d<=B.asof).concat(fat).slice(-50);
+  /* Charge du moment (48 h) : moyenne exponentielle sur ~2 jours rapportée à la charge de fond (100 = journée 2,2× plus chargée que d'habitude)
+     Charge musculaire (jambes) : course pleine charge, vélo ~½ (endurance de force et basse cadence plus), musculation forfaitaire, natation quasi nulle ;
+     elle se dissipe en ~2 jours, rapportée à ta moyenne des 4 dernières semaines. */
+  /* jambes : deux types de fatigue — « excentrique / intense » (course, musculation, vélo au seuil ou en force) qui culmine le LENDEMAIN (courbatures),
+     et « vélo facile » qui se dissipe dès le jour même. Noyaux sur 5 jours, rapportés à ta moyenne des 4 dernières semaines. */
+  const legDay={};actsN.forEach(a=>{const h=(a.moving_time||0)/3600,nm=a.name||"",e=legDay[a.date]||(legDay[a.date]={e:0,b:0});
+    if(a.sp==="course")e.e+=a.load*1.1;
+    else if(a.sp==="velo"){const low=/force|rpm/i.test(nm)||(a.average_cadence&&a.average_cadence<75),np=a.icu_weighted_avg_watts||a.average_watts||0,hard=np/INP.ftp>=.8||/seuil|sweet|over|vo2|thr/i.test(nm);
+      if(hard||low)e.e+=a.load*(low?.7:.55);else e.b+=a.load*.55}
+    else if(a.sp==="muscu")e.e+=70*h;else if(a.sp==="nat")e.b+=a.load*.05});
+  const KE=[.6,1,.6,.3,.1],KB=[1,.55,.25,.1];let ac=null;const legH=[];
+  const fx=days.map((x,i)=>{ac=ac==null?x.ctl:ac+(x.l-ac)/2;let m=0;for(let k=0;k<5;k++){const dd=days[i-k];if(!dd)break;const e=legDay[dd.d];if(e){m+=e.e*KE[k]+(k<4?e.b*KB[k]:0)}}legH.push(m);
+    const w=legH.slice(-28),base=Math.max(20,w.reduce((t,v)=>t+v,0)/w.length);
+    return {d:x.d,a:Math.round(clamp((ac/Math.max(20,x.ctl)-.6)/1.6*100,0,100)),m:Math.round(clamp((m/base-.5)/1.2*100,0,100))}}).slice(-50);const fnow=fser.length?fser[fser.length-1].v:0;
   let highDays=0;for(let i=fser.length-1;i>=0&&fser[i].v>=55;i--)highDays++;
   const lastW=wk.filter(k=>k<=today).slice(-7).map(k=>well[k]);
   const avgW0=f=>{const v=lastW.map(w=>w[f]).filter(v=>v);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
@@ -2319,7 +2339,7 @@ function recompute(){
   LIVE={ev:EV,xk:extraKey(),asof:today,at:Date.now(),source:(B?"Socle au "+fdate(B.asof)+" + ":"")+(lsGet(LSK.raw,null)?"Intervals.icu · actualisé le ":"séances ajoutées par Claude · calcul du ")+new Date().toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}),
     block:{name:blk.n,start:blk.from,work:!(wkNow&&wkNow.deload)},
     note:{global:+global2.toFixed(1),disc},
-    fatigue:{v:fnow,series:fser,atl:Math.round(L.atl),ctl:Math.round(L.ctl),form:Math.round(L.ctl-L.atl),sleep:avgW("sleepSecs")?hm(avgW("sleepSecs")/60):"—",sleepScore:avgW("sleepScore")?Math.round(avgW("sleepScore")):"—",hrv:avgW("hrv")?Math.round(avgW("hrv")):"—",hrvBase:(useBS||hrvKeys.length<5)&&BS?BS.hrvBase:hrvKeys.length?Math.round(hrvKeys.slice(-28).reduce((a,k)=>a+well[k].hrv,0)/Math.min(28,hrvKeys.length)):"—",sleepSrc:useBS?"socle du 11 nov. ("+nightsN+" nuit"+(nightsN>1?"s":"")+" Intervals)":nightsN+" nuits Intervals",ans:null,ansLow3:false,highDays,rhr:avgW("restingHR")?Math.round(avgW("restingHR")):"—"},
+    fatigue:{v:fnow,series:fser,fx,atl:Math.round(L.atl),ctl:Math.round(L.ctl),form:Math.round(L.ctl-L.atl),sleep:avgW("sleepSecs")?hm(avgW("sleepSecs")/60):"—",sleepScore:avgW("sleepScore")?Math.round(avgW("sleepScore")):"—",hrv:avgW("hrv")?Math.round(avgW("hrv")):"—",hrvBase:(useBS||hrvKeys.length<5)&&BS?BS.hrvBase:hrvKeys.length?Math.round(hrvKeys.slice(-28).reduce((a,k)=>a+well[k].hrv,0)/Math.min(28,hrvKeys.length)):"—",sleepSrc:useBS?"socle du 11 nov. ("+nightsN+" nuit"+(nightsN>1?"s":"")+" Intervals)":nightsN+" nuits Intervals",ans:null,ansLow3:false,highDays,rhr:avgW("restingHR")?Math.round(avgW("restingHR")):"—"},
     cap:{v:capV,vsTraj,parts:parts.map(p=>({n:p.n,v:Math.round(p.v*100),e:Math.round(p.e*100)})),expNow:Math.round(capAt(tn)),est:{total:hm(tot),swim:hm(swimMin),t:"0h10",bike:hm(bikeMin),run:hm(runMin)},estN:estNow,cur:curM,expM:exp,expEnd:expAt(TR),target:"11h30",real,plan:planLine,marks:(DATA&&DATA.cap&&DATA.cap.marks)||[]},
     physio:{ftp:INP.ftp,ftpEst:ftpSes+" W (séances)",wkg:+(INP.ftp/INP.weight).toFixed(1),vma:INP.vma,vo2:Math.round(INP.vma*3.5),nextTest:nextTest()},
     week:wkNow?{plannedH:+weekSessions(wkNow).filter(s=>!s.p.cancel).reduce((a,s)=>a+(s.min||0)/60,0).toFixed(1),doneH:+doneWeek.toFixed(1),keyMissed:[],elapsed:(Date.now()-new Date(wkNow.start+"T00:00:00"))/(7*864e5)}:null,
