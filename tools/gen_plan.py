@@ -99,7 +99,7 @@ def ovr(n,ss):
     LOOK="Sur le Look, sans capteur : à la FC. "
     if n==13:  # vacances dès le jeu. 24 déc. : charge normale, vélo sur le Look sans capteur → à la FC
         _set(ss,"ef",min=75,l="Look : Z2 + tempo à la FC",z2=.64,look=1,txt=LOOK+"Z2 FC ≤ 135 bpm, avec 2 × 12' à FC 145-150 bpm (récup 5'). Si la veille de Noël est chargée : 1h Z2.")
-        _set(ss,"long",min=225,l="Look : sortie longue à la FC",z2=.66,look=1,txt=LOOK+"3h45 en Z2, FC 125-138 bpm, avec 2 × 20' à FC 145-150 bpm en 2e moitié (récup 10'). Ravito comme d'habitude.")
+        _set(ss,"long",min=225,l="Look : sortie longue à la FC",z2=.66,look=1,txt=LOOK+"3h45 en Z2, FC 125-138 bpm, avec 2 × 35' à FC 150-155 bpm (≈ 82 % FTP, comme les blocs à 226 W) en 2e moitié, récup 10'. Ravito : 60-80 g de glucides/h.")
         # piscine fermée lundi matin, train mercredi soir : muscu A lundi matin, mardi matin repos, seuil course mercredi matin, natation jeudi matin à la place de la muscu B, vendredi (Noël) repos
         _set(ss,"mA",day=0,slot="matin")
         _set(ss,"seuil",sets="3×10'",v=.87,rec="2'30",day=2,slot="matin")
@@ -109,7 +109,7 @@ def ovr(n,ss):
         _set(ss,"thr",min=75,l="Look : seuil 2×20' à la FC",z2=.64,look=1,txt=LOOK+"20' d'échauffement progressif, puis 2 × 20' à FC 158-163 bpm (récup 5' facile), puis Z2 jusqu'au bout. Sur route plate ou faux-plat montant pour tenir l'effort sans à-coups.")
         _set(ss,"tempo",min=75,l="Look : Z2 + 20' tempo à la FC",z2=.64,look=1,txt=LOOK+"Z2 FC ≤ 135 bpm, avec 20' à FC 145-150 bpm.")
         _set(ss,"ef",min=90,l="Look : endurance de force à la FC",z2=.64,look=1,txt=LOOK+"Z2 FC ≤ 135, avec 2 × 25' en côte ou gros braquet à 65-70 rpm, FC 148-153 bpm (récup 5').")
-        _set(ss,"long",min=240,l="Look : sortie longue 4h à la FC",z2=.66,look=1,txt=LOOK+"4h en Z2, FC 125-138 bpm, avec 3 × 30' à FC 145-150 bpm (récup 10'). Ravito : 60-80 g de glucides/h.")
+        _set(ss,"long",min=240,l="Look : sortie longue 4h à la FC",z2=.66,look=1,txt=LOOK+"4h en Z2, FC 125-138 bpm, avec 3 × 30' à FC 150-155 bpm (≈ 82 % FTP), récup 10'. Ravito : 60-80 g de glucides/h.")
         ss.append(S("frun",40,"Footing Z2 (vendredi)",v=.66))
     if n==33:  # sam. 15 mai : tour du Léman (180 km), la sortie clé, 6 semaines avant l'Ironman
         _set(ss,"long",min=400,l="Tour du Léman · 180 km",z2=.73,brick="30'",txt=LEMAN)
