@@ -1335,7 +1335,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.81"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.82"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2357,7 +2357,7 @@ function recompute(){
     cap:{v:capV,vsTraj,parts:parts.map(p=>({n:p.n,v:Math.round(p.v*100),e:Math.round(p.e*100)})),expNow:Math.round(capAt(tn)),est:{total:hm(tot),swim:hm(swimMin),t:"0h10",bike:hm(bikeMin),run:hm(runMin)},estN:estNow,cur:curM,expM:exp,expEnd:expAt(TR),target:"11h30",real,plan:planLine,marks:(DATA&&DATA.cap&&DATA.cap.marks)||[]},
     physio:{ftp:INP.ftp,ftpEst:ftpSes+" W (séances)",wkg:+(INP.ftp/INP.weight).toFixed(1),vma:INP.vma,vo2:Math.round(INP.vma*3.5),nextTest:nextTest()},
     week:wkNow?{plannedH:+weekSessions(wkNow).filter(s=>!s.p.cancel).reduce((a,s)=>a+(s.min||0)/60,0).toFixed(1),doneH:+doneWeek.toFixed(1),keyMissed:[],elapsed:(Date.now()-new Date(wkNow.start+"T00:00:00"))/(7*864e5)}:null,
-    dup:{ratioMedian:null},acts:acts.slice(-60),eftp};
+    dup:{ratioMedian:null},acts:acts.slice().sort((x,y)=>x.start_date_local<y.start_date_local?1:-1).slice(0,60),eftp};
   LIVE.adjust=adjustments(acts,eftp);
   LIVE.loadSeries=(B?[{d:B.asof,ctl:B.ctl,atl:B.atl}]:[]).concat(days.map(x=>({d:x.d,ctl:+x.ctl.toFixed(1),atl:+x.atl.toFixed(1)})));
   LIVE.weights=wk.filter(k=>well[k].weight).map(k=>({date:k,kg:well[k].weight}));LIVE.ftpLvl=ftpLvl;
