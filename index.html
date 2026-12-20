@@ -1335,7 +1335,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.80"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.81"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2222,7 +2222,7 @@ function recompute(){
     if(S.rhr){p.push(clamp((S.rhr-INP.fcnight)/6*100,0,100));w.push(.2)}
     if(S.score){p.push(clamp((85-S.score)/25*100,0,100));w.push(.15)}
     const ws=w.reduce((a,b)=>a+b,0);return ws?p.reduce((a,x,i)=>a+x*w[i],0)/ws:null};
-  const NG=nightGet();const rawF=days.map(x=>{const lp=clamp((x.atl/Math.max(1,x.ctl)-1.15)/.55*100,0,100);let rp=recovAt(x.d);if(rp==null)rp=recovBase();const na=(NG[x.d]||{}).k;if(rp!=null&&(na==="good"||na==="other"))rp*=.5;return rp==null?lp:.65*lp+.35*rp});
+  const NG=nightGet();const rawF=days.map(x=>{const lp=clamp((x.atl/Math.max(1,x.ctl)-.85)/.6*100,0,100);let rp=recovAt(x.d);if(rp==null)rp=recovBase();const na=(NG[x.d]||{}).k;if(rp!=null&&(na==="good"||na==="other"))rp*=.5;return rp==null?lp:lp+(100-lp)*.5*rp/100});   // la charge fixe le niveau ; une mauvaise récup l'aggrave, une bonne nuit ne l'efface pas
   const snapF=(B&&DATA.fatigue&&DATA.fatigue.series)||[];
   // lissage sur 3 jours : les jours d'avant le premier calcul sont pris dans la série du socle
   const prevF=snapF.filter(p=>!B||p.d<=B.asof).map(p=>p.v);
@@ -3055,7 +3055,7 @@ function vpDetail(idx){
     case"efv":case"efc":case"efn":{const sp={efv:"vélo",efc:"course",efn:"natation"}[k];how=`Gain d'efficacité cardiaque en ${sp} depuis le début du bloc (même effort pour une FC plus basse), comparé au gain attendu.`;
       why.push(up?"Ton cœur travaille moins pour le même effort : l'endurance progresse.":warn?"L'efficacité stagne : souvent la fatigue, la chaleur, ou trop d'intensité par rapport à la Z2.":"La progression suit le programme.");
       todo.push(warn?"Mets l'accent sur la Z2 sous le plafond de FC, et vérifie ta récupération.":"Continue : la Z2 régulière fait le travail.");chart=anIn(k==="efv"?"ef":k==="efc"?"run":"swim");break}
-    case"fat":{how="Indice de fatigue : 65 % charge récente et 35 % récupération (sommeil, variabilité cardiaque, FC au repos).";
+    case"fat":{how="Indice de fatigue : charge des 7 derniers jours rapportée à ta charge de fond (0 quand elle est 15 % sous ta moyenne, 100 quand elle la dépasse de 45 %), aggravée par une récupération moyenne (sommeil, variabilité cardiaque, FC au repos). Une bonne nuit ne l'efface pas.";
       why.push(c.highDays>0?`Fatigue au-dessus de 55 depuis ${c.highDays} jour${c.highDays>1?"s":""}.`:"La fatigue reste sous 55.");
       todo.push(warn?"Allège la prochaine séance dure (le feu du jour te le propose) et soigne le sommeil.":"RAS : tu encaisses bien la charge.");chart=anIn("recup");break}
     default:{how="Les signaux qu'Ironmax surveille : propositions d'ajustement en cours et fatigue qui dure.";
