@@ -1335,7 +1335,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.79"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.80"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2688,7 +2688,7 @@ function hrAbove(x){try{const e=hrExpect(x),w=e&&e.filter(r=>!r.z2);if(!w||!w.le
 // Excellente = cible tenue avec de la marge… et un cœur pas au-dessus de l'attendu (> +2 bpm en moyenne sur les blocs → Bonne)
 /* Sorties longues course : vitesse produite par battement (Z2 et bloc de fin) comparée à la moyenne des 3 dernières sorties longues
    (ceinture, hors décharge). ≥ +1,5 % sur un segment → Excellente ; ≥ +2,5 % sur les deux (ou sur la Z2 seule s'il n'y a pas de bloc) → Incroyable. */
-function longRunGain(x){if(x.sport!=="course"||!x.reps||!/longue/i.test(x.title||""))return null;const seg=(v,l)=>{const r=(v.reps||[]).find(q=>q[4]===l&&q[0]>=(l==="Z2"?2400:300)&&q[2]>60&&q[1]>0);return r?r[1]/r[2]:null};
+function longRunGain(x){const an=x.id!=null&&ANA[x.id];if(x.sport!=="course"||!x.reps||!/longue/i.test((an&&an.title)||x.title||""))return null;const seg=(v,l)=>{const r=(v.reps||[]).find(q=>q[4]===l&&q[0]>=(l==="Z2"?2400:300)&&q[2]>60&&q[1]>0);return r?r[1]/r[2]:null};
   const z=seg(x,"Z2");if(!z)return null;const t=seg(x,"Tempo");
   const prev=Object.values(ANA).filter(v=>v&&v.sport==="course"&&/longue/i.test(v.title||"")&&v.date<x.date&&v.date>=HR_STRAP&&!dlOn(v.date)&&seg(v,"Z2")).sort((p,q)=>p.date<q.date?1:-1).slice(0,3);if(prev.length<2)return null;
   const mz=mean(prev.map(v=>seg(v,"Z2"))),pt=prev.map(v=>seg(v,"Tempo")).filter(Boolean),mt=pt.length>=2?mean(pt):null;
