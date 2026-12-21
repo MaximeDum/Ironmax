@@ -958,7 +958,10 @@ document.addEventListener("click",ev=>{
     case"asport":{const [wn,d,k]=v.split("|");UI.addSport=k;sheetAdd(wn,d);break}
     case"sadddo":{const wn=v;const x=LIB[UI.addSport][+(document.querySelector('input[name=alib]:checked')||{value:0}).value];
       const e=WKED[wn]=WKED[wn]||{};(e.added=e.added||[]).push({uid:"x"+Date.now().toString(36),id:x[0],k:x[1],d:UI.addSport,title:x[2],min:x[3],p:x[4],day:+$("#adD").value,slot:$("#adS").value});saveWked();closeSheet();render();toast("Séance ajoutée");break}
-    case"smove":{const [wn,uid]=v.split("|");const e=WKED[wn]=WKED[wn]||{};const day=+$("#mvD").value,slot=$("#mvS").value;const a=(e.added||[]).find(x=>x.uid===uid);if(a){a.day=day;a.slot=slot}else{(e.moved=e.moved||{})[uid]={day,slot}}saveWked();closeSheet();render();toast("Séance déplacée");break}
+    case"smove":{const [wn,uid]=v.split("|");const e=WKED[wn]=WKED[wn]||{};const day=+$("#mvD").value,slot=$("#mvS").value;const a=(e.added||[]).find(x=>x.uid===uid);if(a){a.day=day;a.slot=slot}else{(e.moved=e.moved||{})[uid]={day,slot}}saveWked();closeSheet();render();
+      {const w=PLAN.weeks.find(x=>x.n===+wn);let ss=[];try{ss=weekSessions(w).filter(x=>!x.p.cancel&&x.day===day)}catch(_){}
+       const clash=ss.some(x=>x.d==="muscu")&&ss.some(x=>x.d==="velo"&&["thr","ss"].includes(x.k));
+       toast(clash?"⚠️ Muscu et seuil vélo le même jour : pas d'exercice bas du corps ce jour-là":"Séance déplacée")}break}
     case"sdel":{const [wn,uid]=v.split("|");const e=WKED[wn]=WKED[wn]||{};if((e.added||[]).some(x=>x.uid===uid))e.added=e.added.filter(x=>x.uid!==uid);else{(e.removed=e.removed||[]).push(uid);if(e.moved)delete e.moved[uid]}saveWked();closeSheet();UI.openSes=null;render();toast("Séance supprimée");break}
     case"sreset":{const [wn,uid]=v.split("|");const e=WKED[wn]||{};if(e.moved)delete e.moved[uid];saveWked();closeSheet();render();break}
     case"dltoggle":{const w=PLAN.weeks.find(x=>x.n===+v);const nv=!isDL(w);if(nv===!!w.deload)delete DLO[w.n];else DLO[w.n]=nv;lsSet("ironmax.deload",DLO);if(lsGet(LSK.raw,null))recompute();render();toast(nv?"Semaine passée en décharge":"Semaine normale");break}
@@ -1335,7 +1338,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.82"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.83"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));

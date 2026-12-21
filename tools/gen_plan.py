@@ -151,6 +151,13 @@ for i in range(33):
         ids=[x["id"] for x in lst]
         w2=want-({"frun"} if "frun" not in ids else set())
         assert set(ids)==w2 and len(ids)==len(set(ids)),(n,lab,sorted(w2-set(ids)),sorted(set(ids)-want))
+    # règle : jamais de muscu (bas du corps) le même jour qu'une séance seuil / sweet spot vélo
+    if n>=14:
+        for lst in (ss,sd):
+            dy=lambda x:x["p"].get("day",tpl[x["id"]][4])
+            hard={dy(x) for x in (lst or []) if x["id"] in ("thr","ss") and not x["p"].get("cancel")}
+            bad=[x["id"] for x in (lst or []) if x["id"] in ("mA","mB") and not x["p"].get("cancel") and dy(x) in hard]
+            assert not bad,(n,"muscu le jour d'un seuil vélo",bad)
     # durée affichée ≥ contenu réel des séances à blocs (10' + blocs + récups + 10') ; l'app complète en Z2 si la durée est plus longue
     for lst in (ss,sd):
         for x in (lst or []):
@@ -171,6 +178,6 @@ plan={"version":3,"race":"2027-06-27","ftpTestDate":"2026-12-11","blocks":blocks
  "past":{"Base 1":{"from":"2026-09-28","plannedH":{"velo":32.0,"course":16.0,"nat":5.1,"muscu":10.9}}},
  "swim":{"1":["Technique","400 m souple · 8×50 m éducatifs · 6×100 m facile (4/10) r20\" · 200 m souple"],"2":["Fractionné modéré","400 m souple · 4×50 m · 5×300 m à 6/10 r20\" · 3×100 m vite · 200 m souple"],"3":["Endurance continue","400 m souple · bloc continu facile à 5/10 · 200 m souple"],"4":["Soutenu","400 m souple · 4×50 m · 8×100 m à 7–8/10 r15\" · 300 m pull-buoy + plaquettes · 200 m souple"]},
  "muscu":{"muscuA":["Développé couché","Tractions pronation","Rowing unilatéral haltère","Écarté poulie","Fentes bulgares","Leg curl","Superset biceps / triceps"],"muscuB":["Développé incliné","Tractions prise neutre","Face pull","Élévations latérales","Squat","Mollets","Superset curl marteau / dips"]},
- "rules":["Pas de séance qualité tôt le matin dans les 12 h après une séance du soir","Statut Nightly Recharge 1–2 au réveil → bloc intense supprimé","Sortie vallonnée : montées plafonnées à 225 W et 165 bpm","Natation au ressenti : 4/10 facile · 6/10 modéré · 7–8/10 soutenu"]}
+ "rules":["Pas de séance qualité tôt le matin dans les 12 h après une séance du soir","Statut Nightly Recharge 1–2 au réveil → bloc intense supprimé","Sortie vallonnée : montées plafonnées à 225 W et 165 bpm","Natation au ressenti : 4/10 facile · 6/10 modéré · 7–8/10 soutenu","Jamais de muscu bas du corps le jour d'une séance seuil ou sweet spot vélo"]}
 json.dump(plan,open('plan.json','w'),ensure_ascii=False,separators=(",",":"))
 for w in weeks: print(w["n"],w["phase"],w["h"],[ (s["id"],s["p"].get("sets") or s["p"].get("blocks") or s["p"].get("var")) for s in w["s"] if s["id"] in("ss","thr","long","seuil")])
