@@ -930,6 +930,8 @@ document.addEventListener("click",ev=>{
     case"swimfix":swimFixPopup(v);break;
     case"bikeask":feelPopup(v,false);break;
     case"bikeset":{const [i,b]=v.split("|");BIKE[i]=b;lsSet("ironmax.bike",BIKE);recompute();feelPopup(i,false);render();break}
+    case"sfaddv":{const [n,d]=v.split("|").map(Number),L=UI.sf.laps,M=L.filter(l=>l.role==="main"&&l.d>0),pm=M.length?M.reduce((t,l)=>t+l.t,0)/(M.reduce((t,l)=>t+l.d,0)/100):120;
+      const at=L.length&&L[L.length-1].role==="calme"?L.length-1:L.length;L.splice(at,0,...Array.from({length:n},()=>({d,t:Math.round((pm-8)*d/100),hr:0,role:"vite"})));swimFixDraw();toast("Ajoute tes temps réels si tu les as");break}
     case"sfadd":{const L=UI.sf.laps,at=L.length&&L[L.length-1].role==="calme"?L.length-1:L.length;L.splice(at,0,{d:100,t:120,hr:0,role:"autre"});swimFixDraw();break}
     case"sfdel":UI.sf.laps.splice(+v,1);swimFixDraw();break;
     case"sfmv":{const [ix,dx]=String(v).split(":").map(Number),L=UI.sf.laps,jx=ix+dx;if(jx>=0&&jx<L.length){const t=L[ix];L[ix]=L[jx];L[jx]=t}swimFixDraw();break}
@@ -1338,7 +1340,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.83"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.84"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1520,14 +1522,15 @@ function queueNewSessions(acts){
 /* Débrief natation complet, fait par Ironmax seul :
    rôle de chaque tour (échauffement / bloc principal / retour au calme), conformité au programme (distance, contenu, intensité),
    allure du bloc principal vs ton seuil et vs tes séances comparables, note. */
-const SWLAB={echauf:"Échauffement",main:"Bloc",calme:"Retour au calme",recup:"Récup",educ:"Éducatifs",pull:"Pull-buoy",autre:"Autre"};
+const SWLAB={echauf:"Échauffement",main:"Bloc",calme:"Retour au calme",recup:"Récup",educ:"Éducatifs",pull:"Pull-buoy",vite:"Rapide",autre:"Autre"};
 /* programme de natation du jour → tours attendus (le bloc principal en répétitions, le reste en un tour par partie) */
 function swimPlanLaps(a){const ps=a&&plannedFor(a.date,"nat",a);if(!ps||!ps.p||!ps.p.var)return null;const v=(PLAN.swim||{})[ps.p.var];if(!v||!ps.p.m)return null;
-  const P=swimParts(v[1],ps.p.m),out=[];P.forEach((x,i)=>{const role=x.main?"main":i===0?"echauf":i===P.length-1?"calme":/pull/i.test(x.t)?"pull":/éduc|educ|technique|×\s*50/i.test(x.t)?"educ":"autre";
-    if(x.main&&x.d>0)for(let k=0;k<x.n;k++)out.push({d:x.d,role});else out.push({d:x.n*x.d||x.d,role,lab:x.t})});return out}
+  const P=swimParts(v[1],ps.p.m),out=[];P.forEach((x,i)=>{const role=x.main?"main":i===0?"echauf":i===P.length-1?"calme":/vite|rapide|sprint/i.test(x.t)?"vite":/pull/i.test(x.t)?"pull":/éduc|educ|technique|×\s*50/i.test(x.t)?"educ":"autre";
+    if((x.main||role==="vite")&&x.d>0)for(let k=0;k<x.n;k++)out.push({d:x.d,role,lab:role==="vite"?x.t:undefined});else out.push({d:x.n*x.d||x.d,role,lab:x.t})});return out}
 function swimRoles(laps,a){
   const L=laps.filter(l=>l.d>0&&l.t>0);if(!L.length)return [];
-  if(L.some(l=>l.role))return L.map(l=>Object.assign({role:l.w===false?"recup":"main"},l,l.hr?{}:{hr:null}));
+  if(L.some(l=>l.role)){const PV=(swimPlanLaps(a)||[]).filter(x=>x.role==="vite"),vd=PV.length?PV[0].d:0;   // anciennes corrections : « Autre » de la taille des répétitions rapides prévues → Rapide
+    return L.map(l=>Object.assign({role:l.w===false?"recup":"main"},l,l.hr?{}:{hr:null},vd&&l.role==="autre"&&l.d===vd?{role:"vite"}:{}))}
   // sans rôle enregistré : on s'aide du programme (taille des répétitions du bloc principal)
   const PL=swimPlanLaps(a),md=PL&&(PL.find(x=>x.role==="main")||{}).d;
   return L.map((l,i)=>{let role="main";if(L.length>=2&&i===0&&l.d<=500)role="echauf";else if(L.length>=3&&i===L.length-1&&l.d<=400)role="calme";else if(l.w===false)role="recup";
@@ -1570,8 +1573,10 @@ function swimAna(a){
   // commentaire
   const lab=Object.assign({},SWLAB,{main:"bloc principal"});
   const bits=[`${G} · ${tot.toLocaleString("fr-FR")} m${ps&&ps.p.m?` pour ${Number(ps.p.m).toLocaleString("fr-FR")} prévus`:""}`];
+  if(M.laps){const V=M.laps.filter(l=>l.role==="vite"&&l.d>0&&l.t>0);if(V.length){const vd=V.reduce((t,l)=>t+l.d,0),vt=V.reduce((t,l)=>t+l.t,0);M.vite=(`${V.every(l=>l.d===V[0].d)?V.length+" × "+V[0].d+" m":vd+" m"} rapides à ${toMMSS(vt/(vd/100))}/100 m${M.p?` (${Math.round(M.p-vt/(vd/100))} s/100 plus vite que le bloc)`:""}`)}}
   if(M.laps){const mains=M.laps.filter(l=>l.role==="main");bits.push(`bloc principal ${mains.length>1?(mains.every(l=>l.d===mains[0].d)?mains.length+" × "+mains[0].d+" m":mains.length+" répétitions ("+M.d.toLocaleString("fr-FR")+" m)"):M.d.toLocaleString("fr-FR")+" m"+(mains.length===1?" d'une traite":"")} à ${toMMSS(M.p)}/100 m${M.hr?`, FC ${Math.round(M.hr)} (${zone})`:""}`);
     if(mains.length>1){const ps2=mains.map(l=>l.t/(l.d/100));bits.push(`blocs ${ps2.map(toMMSS).join(", ")}${ps2[ps2.length-1]<ps2[0]-1?" (en accélérant)":ps2[ps2.length-1]>ps2[0]+2?" (en ralentissant)":" (réguliers)"}`)}}
+  if(M.vite)bits.push(M.vite);
   else bits.push(`${toMMSS(M.p)}/100 m sur la séance${M.hr?`, FC ${Math.round(M.hr)} (${zone})`:""}`);
   if(cont)bits.push(`équivalent continu ≈ ${toMMSS(cont)}/100 m (avec ${recS}" de récup, on nage ~${Math.round(cont-M.p)} s/100 plus vite qu'en continu)`);
   if(planMain)bits.push(`prévu : ${planMain.t.replace(/,$/,"")}`);
@@ -1604,7 +1609,7 @@ function swimAlign(W,PL){const pre=[],post=[];let i=0;while(i<PL.length&&PL[i].r
   W.forEach((w,ix)=>{let role="main",d=md,lab;if(ix<pre.length){role=pre[ix].role;d=pre[ix].d;lab=pre[ix].lab}else if(ix>=W.length-post.length){const p=post[ix-(W.length-post.length)];role=p.role;d=p.d;lab=p.lab}
     out.push({d,t:w.t,hr:w.hr,role,lab})});return out}
 function swimFixDraw(){const f=UI.sf;const tot=f.laps.reduce((t,l)=>t+(+l.d||0),0),M=f.laps.map((l,i)=>Object.assign({i},l)).filter(l=>l.role==="main"),md=M.length?M[0].d:100,avgT=M.length?Math.round(M.reduce((t,l)=>t+l.t,0)/M.length):0;
-  const roleSel=(l,i)=>`<select class="inp" style="padding:3px;font-size:12px" data-sf="r" data-i="${i}">${["echauf","educ","pull","autre","main","calme","recup"].map(r=>`<option value="${r}" ${l.role===r?"selected":""}>${r==="main"?"Bloc (répétition)":SWLAB[r]}</option>`).join("")}</select>`;
+  const roleSel=(l,i)=>`<select class="inp" style="padding:3px;font-size:12px" data-sf="r" data-i="${i}">${["echauf","educ","pull","vite","autre","main","calme","recup"].map(r=>`<option value="${r}" ${l.role===r?"selected":""}>${r==="main"?"Bloc (répétition)":SWLAB[r]}</option>`).join("")}</select>`;
   const ctl=i=>`<td style="white-space:nowrap"><button class="btn" style="padding:2px 7px;font-size:12px" data-act="sfmv" data-v="${i}:-1">↑</button><button class="btn" style="padding:2px 7px;font-size:12px" data-act="sfmv" data-v="${i}:1">↓</button><button class="btn" style="padding:2px 7px;font-size:12px" data-act="sfdel" data-v="${i}">✕</button></td>`;
   const row=(l,i)=>`<tr><td>${roleSel(l,i)}</td><td><input class="inp" style="width:64px;padding:4px" inputmode="numeric" data-sf="d" data-i="${i}" value="${l.d}"> m</td><td><input class="inp" style="width:54px;padding:4px" data-sf="t" data-i="${i}" value="${toMMSS(l.t)}"></td><td>${l.d>0&&l.t>0?toMMSS(l.t/(l.d/100)):"—"}</td>${ctl(i)}</tr>`;
   const firstM=M.length?M[0].i:f.laps.length,lastM=M.length?M[M.length-1].i:f.laps.length-1;
@@ -1624,7 +1629,7 @@ function swimFixDraw(){const f=UI.sf;const tot=f.laps.reduce((t,l)=>t+(+l.d||0),
     ${f.open?`<table class="rt" style="margin-top:6px">${M.map((l,k)=>{const pc=q=>q.t/(q.d/100),med=M.map(pc).sort((p,q)=>p-q)[Math.floor(M.length/2)]||0,o=M.length>=4&&Math.abs(pc(l)-med)>=Math.max(5,med*.05);return `<tr${o?' style="background:rgba(245,165,36,.12)"':""}><td>${k+1}</td><td><input class="inp" style="width:56px;padding:4px" inputmode="numeric" data-sf="d" data-i="${l.i}" value="${l.d}"> m</td><td><input class="inp" style="width:54px;padding:4px" data-sf="t" data-i="${l.i}" value="${toMMSS(l.t)}"></td><td>${toMMSS(l.t/(l.d/100))}/100</td><td>${l.hr||""}</td><td><button class="btn" style="padding:2px 7px;font-size:12px" data-act="sfdel" data-v="${l.i}">✕</button></td></tr>`}).join("")}</table>`:""}</div>
   ${mid.length?`<div class="muted" style="font-size:12px;margin-top:6px">Pendant le bloc principal</div><table class="rt">${mid.map(([l,i])=>row(l,i)).join("")}</table>`:""}
   <table class="rt">${after.map(([l,i])=>row(l,i)).join("")}</table>
-  <div class="row" style="margin-top:8px;justify-content:space-between;align-items:center"><button class="btn" data-act="sfadd">＋ Partie</button><span><b>${tot.toLocaleString("fr-FR")} m</b> <span class="muted">(montre : ${Math.round(f.watch||0)} m)</span></span></div>
+  <div class="row" style="margin-top:8px;justify-content:space-between;align-items:center"><span><button class="btn" data-act="sfadd">＋ Partie</button>${(()=>{const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===String(f.id)),PL=a&&swimPlanLaps(a),V=PL?PL.filter(x=>x.role==="vite"):[],miss=V.length-f.laps.filter(l=>l.role==="vite").length;return miss>0?` <button class="btn" data-act="sfaddv" data-v="${miss}|${V[0].d}">＋ ${miss}×${V[0].d} m rapide (prévu)</button>`:""})()}</span><span><b>${tot.toLocaleString("fr-FR")} m</b> <span class="muted">(montre : ${Math.round(f.watch||0)} m)</span></span></div>
   <div class="row" style="margin-top:12px"><button class="btn" style="flex:1" data-act="sfclear">Revenir à la montre</button><button class="btn" style="flex:2;background:var(--acc);color:#fff" data-act="sfsave">Enregistrer</button></div>`;
   $("#ov").classList.add("show");
   $("#sheet").querySelectorAll("[data-sf]").forEach(el=>el.addEventListener("change",()=>{const k=el.dataset.sf;
