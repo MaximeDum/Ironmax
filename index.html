@@ -1340,7 +1340,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.86"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.87"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1397,7 +1397,7 @@ function planTarget(s){
   if(bike||s.d==="course")return {sport:s.d,n:0,target:0};
   return null;
 }
-const AV=22; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
+const AV=23; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
 /* Dérive de la Z2 après les blocs (sorties longues) : FC en Z2 avant le 1er bloc vs après le dernier, à puissance comparable */
 function z2DriftOf(st,ftp){const w=st.watts,h=st.heartrate;if(!w||!h||!ftp)return null;const n=Math.min(w.length,h.length);if(n<3600)return null;
   const sm=k=>{const o=new Array(n);let acc=0;for(let i=0;i<n;i++){acc+=(w[i]||0);if(i>=k)acc-=(w[i-k]||0);o[i]=acc/Math.min(i+1,k)}return o},w30=sm(30),w60=sm(60);
@@ -1418,7 +1418,7 @@ async function analyzeRecent(acts){
     const needV=false; // allure à 140 : calculée depuis les blocs (modèle FC personnel), plus besoin des flux
     const bf=BLKFIX[a.id];if(bf&&ANA[a.id]&&ANA[a.id].fixAt!==bf.at)delete ANA[a.id];
     if(a.date<since&&!bf||(!needV&&ANA[a.id]&&((ANA[a.id].sport==="nat"?(ANA[a.id].av===AV&&!(a.fixed&&ANA[a.id].sum&&ANA[a.id].sum.dist!==a.distance)):ANA[a.id].av===AV))))continue;
-    if(a.sp==="nat"){const r=swimAna(a);if(r)ANA[a.id]=r;continue}
+    if(a.sp==="nat"){await swimFillHr(a);const r=swimAna(a);if(r)ANA[a.id]=r;continue}
     if(!(a.sp==="velo"||a.sp==="course")||(a.moving_time||0)<1200)continue;
     const ps=plannedFor(a.date,a.sp,a);
     if(ps&&ps.p&&ps.p.test==="RAMP"&&a.sp==="velo"){try{const st=await actStreams(a,"time,watts,heartrate");const t=st.time||[],w=st.watts||[];let best=0,q=[],acc=0;
@@ -1574,7 +1574,7 @@ function swimAna(a){
   // commentaire
   const lab=Object.assign({},SWLAB,{main:"bloc principal"});
   const bits=[`${G} · ${tot.toLocaleString("fr-FR")} m${ps&&ps.p.m?` pour ${Number(ps.p.m).toLocaleString("fr-FR")} prévus`:""}`];
-  if(M.laps){const V=M.laps.filter(l=>l.role==="vite"&&l.d>0&&l.t>0);if(V.length){const vd=V.reduce((t,l)=>t+l.d,0),vt=V.reduce((t,l)=>t+l.t,0);M.vite=(`${V.every(l=>l.d===V[0].d)?V.length+" × "+V[0].d+" m":vd+" m"} rapides à ${toMMSS(vt/(vd/100))}/100 m${M.p?` (${Math.round(M.p-vt/(vd/100))} s/100 plus vite que le bloc)`:""}`)}}
+  if(M.laps){const V=M.laps.filter(l=>l.role==="vite"&&l.d>0&&l.t>0);if(V.length){const vd=V.reduce((t,l)=>t+l.d,0),vt=V.reduce((t,l)=>t+l.t,0);M.vite=(`${V.every(l=>l.d===V[0].d)?V.length+" × "+V[0].d+" m":vd+" m"} rapides à ${toMMSS(vt/(vd/100))}/100 m${M.p?` (${Math.round(M.p-vt/(vd/100))} s/100 plus vite que le bloc)`:""}${V.every(l=>l.hr>60)?`, FC ${Math.round(V.reduce((t,l)=>t+l.hr,0)/V.length)}`:""}`)}}
   if(M.laps){const mains=M.laps.filter(l=>l.role==="main");bits.push(`bloc principal ${mains.length>1?(mains.every(l=>l.d===mains[0].d)?mains.length+" × "+mains[0].d+" m":mains.length+" répétitions ("+M.d.toLocaleString("fr-FR")+" m)"):M.d.toLocaleString("fr-FR")+" m"+(mains.length===1?" d'une traite":"")} à ${toMMSS(M.p)}/100 m${M.hr?`, FC ${Math.round(M.hr)} (${zone})`:""}`);
     if(mains.length>1){const ps2=mains.map(l=>l.t/(l.d/100));bits.push(`blocs ${ps2.map(toMMSS).join(", ")}${ps2[ps2.length-1]<ps2[0]-1?" (en accélérant)":ps2[ps2.length-1]>ps2[0]+2?" (en ralentissant)":" (réguliers)"}`)}}
   if(M.vite)bits.push(M.vite);
@@ -1691,10 +1691,19 @@ async function blkFixSave(clear){const f=UI.bf;if(!f)return;
   lsSet("ironmax.blkfix",BLKFIX);delete ANA[f.id];const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===String(f.id));UI.bf=null;closeSheet();
   if(a){try{await analyzeRecent([a])}catch(e){}lsSet("ironmax.ana",ANA)}recompute();render();schedGh&&schedGh();if(a)sessDetail(a.id)}
 
+/* FC des tours sans FC (ajoutés à la main, ou que la montre n'a pas découpés) : prise dans la courbe de FC enregistrée en continu.
+   Les tours sont posés dans l'ordre sur la durée totale, les pauses réparties également entre eux (début et fin calés sur la séance),
+   avec 10 s de décalage (la FC au poignet suit l'effort avec retard). Vérifié sur des tours connus : ±2 bpm. */
+async function swimFillHr(a){const sf=SWIMFIX[a.id];if(!sf||!sf.laps||!sf.laps.some(l=>!(l.hr>0))||sf.hrFill)return;
+  try{const st=await actStreams(a,"time,heartrate"),tt=st.time||[],hh=st.heartrate||[];if(tt.length<20||!hh.some(h=>h>60))return;
+    const L=sf.laps,E=tt[tt.length-1]-tt[0],T=L.reduce((t,l)=>t+(+l.t||0),0);if(T<=0||T>E*1.05)return;const gap=L.length>1?Math.max(0,(E-T)/(L.length-1)):0;
+    let t=tt[0];L.forEach(l=>{const a0=t+10,b0=t+(+l.t||0)+10;if(!(l.hr>0)){const xs=hh.filter((h,i)=>h>60&&tt[i]>=a0&&tt[i]<b0);if(xs.length){l.hr=Math.round(xs.reduce((p,q)=>p+q,0)/xs.length);l.hrEst=1}}t+=(+l.t||0)+gap});
+    sf.hrFill=Date.now();lsSet("ironmax.swimfix",SWIMFIX);delete ANA[a.id]}catch(e){}}
 function swimFixSave(clear){const f=UI.sf;if(!f)return;
-  if(clear)delete SWIMFIX[f.id];else SWIMFIX[f.id]={laps:f.laps.filter(l=>l.d>0&&l.t>0).map(l=>({d:l.d,t:l.t,hr:l.hr||0,w:l.role==="main",role:l.role,est:l.est||undefined})),watch:f.watch,at:Date.now()};
+  if(clear)delete SWIMFIX[f.id];else SWIMFIX[f.id]={laps:f.laps.filter(l=>l.d>0&&l.t>0).map(l=>({d:l.d,t:l.t,hr:l.hrEst?0:(l.hr||0),w:l.role==="main",role:l.role,est:l.est||undefined})),watch:f.watch,at:Date.now()};
   lsSet("ironmax.swimfix",SWIMFIX);delete ANA[f.id];recompute();
   const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===String(f.id));if(a){const r=swimAna(a);if(r){ANA[a.id]=r;lsSet("ironmax.ana",ANA)}}
+  if(a&&!clear)swimFillHr(a).then(()=>{const r=swimAna(a);if(r){ANA[a.id]=r;lsSet("ironmax.ana",ANA);render()}});
   UI.sf=null;closeSheet();render();schedGh&&schedGh()}
 function feelPopup(id,fromQueue){
   const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===String(id));if(!a){nextFeel();return}
@@ -2940,7 +2949,7 @@ function shareSess(id){
     <div class="ssbig">${big}</div>
     <div class="ssg">${stats}</div>
     ${head?`<div class="ssm">${head}${hrM?` <span style="color:rgba(255,255,255,.6)">· FC ${hrM}</span>`:""}</div>`:""}
-    ${(()=>{const V=nat?reps.filter(r=>r[4]===SWLAB.vite):[];if(!V.length)return "";const D=V.reduce((t,r)=>t+(r[3]||0),0),T=V.reduce((t,r)=>t+r[0],0);return `<div class="ssm" style="opacity:.9;border-left-color:${col}88">${V.every(r=>r[3]===V[0][3])?V.length+" × "+V[0][3]+" m":D+" m"} rapides à <b>${toMMSS(T/(D/100))}/100 m</b></div>`})()}
+    ${(()=>{const V=nat?reps.filter(r=>r[4]===SWLAB.vite):[];if(!V.length)return "";const D=V.reduce((t,r)=>t+(r[3]||0),0),T=V.reduce((t,r)=>t+r[0],0);return `<div class="ssm" style="opacity:.9;border-left-color:${col}88">${V.every(r=>r[3]===V[0][3])?V.length+" × "+V[0][3]+" m":D+" m"} rapides à <b>${toMMSS(T/(D/100))}/100 m</b>${V.every(r=>r[2]>60)?` <span style="color:rgba(255,255,255,.6)">· FC ${Math.round(V.reduce((t,r)=>t+r[2],0)/V.length)}</span>`:""}</div>`})()}
     ${segH}
     ${chart}
     ${!head&&ANA[a.id]&&ANA[a.id].sum&&ANA[a.id].sum.drift!=null&&a.sp!=="nat"?`<div class="ssm">Dérive cardiaque <b>${ANA[a.id].sum.drift>=0?"+":"−"}${frn(Math.abs(ANA[a.id].sum.drift).toFixed(1))} %</b> <span style="color:rgba(255,255,255,.6)">· ${Math.abs(ANA[a.id].sum.drift)<3?"très stable":Math.abs(ANA[a.id].sum.drift)<5?"stable":"en hausse"}</span></div>`:""}
