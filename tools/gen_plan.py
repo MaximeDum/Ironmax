@@ -98,6 +98,7 @@ LEMAN="Allure Ironman, FC ≤ 140 bpm, sans suivre un groupe trop rapide. Nutrit
 def ovr(n,ss):
     LOOK="Sur le Look, sans capteur : à la FC. "
     if n==13:  # vacances dès le jeu. 24 déc. : charge normale, vélo sur le Look sans capteur → à la FC
+        _set(ss,"ef",min=82,l="Look : endurance de force à la FC",z2=.64,look=1,txt=LOOK+"Z2 FC ≤ 135 bpm, avec 3 × 18' en gros braquet à 65-70 rpm, FC 140-145 bpm (≈ 223 W, comme le 17 déc.), récup 4'. En côte ou faux-plat montant si possible.")
         _set(ss,"long",min=225,l="Look : sortie longue à la FC",z2=.66,look=1,txt=LOOK+"3h45 en Z2, FC 125-138 bpm, avec 2 × 35' à FC 150-155 bpm (≈ 82 % FTP, comme les blocs à 226 W) en 2e moitié, récup 10'. Ravito : 60-80 g de glucides/h.")
         # piscine fermée lundi matin, train mercredi soir : muscu A lundi matin, mardi matin repos, seuil course mercredi matin, natation jeudi matin à la place de la muscu B, vendredi (Noël) repos
         _set(ss,"mA",day=0,slot="matin")
