@@ -1340,7 +1340,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.87"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.88"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1397,7 +1397,7 @@ function planTarget(s){
   if(bike||s.d==="course")return {sport:s.d,n:0,target:0};
   return null;
 }
-const AV=23; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
+const AV=24; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
 /* Dérive de la Z2 après les blocs (sorties longues) : FC en Z2 avant le 1er bloc vs après le dernier, à puissance comparable */
 function z2DriftOf(st,ftp){const w=st.watts,h=st.heartrate;if(!w||!h||!ftp)return null;const n=Math.min(w.length,h.length);if(n<3600)return null;
   const sm=k=>{const o=new Array(n);let acc=0;for(let i=0;i<n;i++){acc+=(w[i]||0);if(i>=k)acc-=(w[i-k]||0);o[i]=acc/Math.min(i+1,k)}return o},w30=sm(30),w60=sm(60);
@@ -1431,7 +1431,8 @@ async function analyzeRecent(acts){
       continue}
     const plan=Object.assign({},planTarget(ps),{ou:/over.?under/i.test((ps.title||"")+" "+(a.name||""))});
     try{
-      const st=await actStreams(a,"time,watts,heartrate,velocity_smooth,distance");
+      const st=await actStreams(a,a.sp==="course"?"time,watts,heartrate,velocity_smooth,distance,altitude":"time,watts,heartrate,velocity_smooth,distance");
+      const gapInfo=a.sp==="course"?gapAdjust(st):null;
       const estPart=a.sp==="velo"&&a.bike!=="look"?fillPowerDropouts(st,a.date):0;
       // jonction entre deux parties : puissance des 30 s autour, pour qu'un bloc coupé en deux reste continu
       if(st.__gap&&st.watts){const tt=st.time;st.__gap.forEach(g=>{const near=st.watts.filter((x,k)=>Math.abs(tt[k]-tt[g])<=45&&x>0&&!st.__gap.includes(k));st.watts[g]=near.length?Math.round(near.reduce((u,v)=>u+v,0)/near.length):0});delete st.__gap}
@@ -1441,7 +1442,8 @@ async function analyzeRecent(acts){
       // tours de la montre (Intervals) pour compléter la détection automatique des blocs
       // tours de la montre (vélo et course), parties mises bout à bout ; un tour coupé par la jonction est recollé
       let laps=null,forced=false;if(bf&&bf.laps&&bf.laps.length){laps=bf.laps;forced=true}else{try{laps=await actLaps(a,st)}catch(e){}}
-      const res=IronAnalyze.analyze(plan,{time:st.time,hr:st.heartrate,watts:a.sp==="velo"?st.watts:null,speed:a.sp==="course"?st.velocity_smooth:null,distance:a.sp==="course"?st.distance:null,power:a.sp==="course"?st.watts:null,laps,forced},{fcmax:INP.fcmax,fcrest:INP.fcrest,outdoor:outdoorRide(a)});
+      const res=IronAnalyze.analyze(plan,{time:st.time,hr:st.heartrate,watts:a.sp==="velo"?st.watts:null,speed:a.sp==="course"?(st.gapV||st.velocity_smooth):null,distance:a.sp==="course"?(st.gapD||st.distance):null,power:a.sp==="course"?st.watts:null,laps,forced},{fcmax:INP.fcmax,fcrest:INP.fcrest,outdoor:outdoorRide(a)});
+      if(gapInfo&&gapInfo.hilly&&res.comment){res.gap=1;res.comment="Allures ajustées au dénivelé (+"+gapInfo.up+" m / −"+gapInfo.dn+" m). "+res.comment}
       // dérive jugée avec le contexte : au lendemain d'une grosse séance (charge ≥ 120), jusqu'à 8 % est attendu
       if(res.sum&&res.sum.drift!=null&&!res.sum.n&&res.sum.drift>5&&res.sum.drift<=8){const prev=addDays(a.date,-1),ld=acts.filter(x=>x.date===prev).reduce((t,x)=>t+(x.icu_training_load||0),0);
         if(ld>=120){res.verdict="ok";res.comment=res.comment.replace("marquée : chaleur, hydratation ou fatigue","attendue au lendemain de ta grosse séance d'hier")}}
@@ -1699,6 +1701,17 @@ async function swimFillHr(a){const sf=SWIMFIX[a.id];if(!sf||!sf.laps||!sf.laps.s
     const L=sf.laps,E=tt[tt.length-1]-tt[0],T=L.reduce((t,l)=>t+(+l.t||0),0);if(T<=0||T>E*1.05)return;const gap=L.length>1?Math.max(0,(E-T)/(L.length-1)):0;
     let t=tt[0];L.forEach(l=>{const a0=t+10,b0=t+(+l.t||0)+10;if(!(l.hr>0)){const xs=hh.filter((h,i)=>h>60&&tt[i]>=a0&&tt[i]<b0);if(xs.length){l.hr=Math.round(xs.reduce((p,q)=>p+q,0)/xs.length);l.hrEst=1}}t+=(+l.t||0)+gap});
     sf.hrFill=Date.now();lsSet("ironmax.swimfix",SWIMFIX);delete ANA[a.id]}catch(e){}}
+/* Course : allure ajustée au dénivelé (pente lissée sur ~60 m, bornée à ±25 %).
+   La montée coûte plus, la descente moins : on ramène chaque seconde à la vitesse équivalente sur le plat.
+   Pour ne pas qu'un tempo en descente devienne une fausse référence (et qu'une Z2 en côte paraisse lente). */
+function gapAdjust(st){const t=st.time,d=st.distance,al=st.altitude,v=st.velocity_smooth;if(!t||!d||!al||!v||al.length!==d.length)return null;
+  const n=d.length,A=al.map((_,i)=>{let s=0,c=0;for(let k=Math.max(0,i-6);k<=Math.min(n-1,i+6);k++)if(al[k]!=null){s+=al[k];c++}return c?s/c:al[i]});
+  let up=0,dn=0;for(let i=1;i<n;i++){const x=A[i]-A[i-1];if(x>0)up+=x;else dn-=x}
+  const C=g=>g>=0?1+3.5*g+15*g*g:Math.max(.85,1+1.8*g+12*g*g),ratio=[];let q=0,k=0;   // montée : ~+3,5 % d'effort par % de pente ; descente : gain plafonné (~−5 % au mieux), comme l'allure ajustée de Strava
+  for(let i=0;i<n;i++){while(q<i&&d[i]-d[q+1]>=30)q++;if(k<i)k=i;while(k<n-1&&d[k]-d[i]<30)k++;
+    const dd=d[k]-d[q];let g=dd>20?(A[k]-A[q])/dd:0;g=Math.max(-.25,Math.min(.25,g));ratio.push(C(g))}
+  st.gapV=v.map((x,i)=>x==null?x:x*ratio[i]);const D=[d[0]||0];for(let i=1;i<n;i++)D.push(D[i-1]+Math.max(0,(d[i]||0)-(d[i-1]||0))*ratio[i]);st.gapD=D;
+  const km=(d[n-1]-d[0])/1000;return {up:Math.round(up),dn:Math.round(dn),hilly:km>0&&(up+dn)/km>=12}}
 function swimFixSave(clear){const f=UI.sf;if(!f)return;
   if(clear)delete SWIMFIX[f.id];else SWIMFIX[f.id]={laps:f.laps.filter(l=>l.d>0&&l.t>0).map(l=>({d:l.d,t:l.t,hr:l.hrEst?0:(l.hr||0),w:l.role==="main",role:l.role,est:l.est||undefined})),watch:f.watch,at:Date.now()};
   lsSet("ironmax.swimfix",SWIMFIX);delete ANA[f.id];recompute();
@@ -2708,7 +2721,7 @@ function hrAbove(x){try{const e=hrExpect(x),w=e&&e.filter(r=>!r.z2);if(!w||!w.le
    (ceinture, hors décharge). ≥ +1,5 % sur un segment → Excellente ; ≥ +2,5 % sur les deux (ou sur la Z2 seule s'il n'y a pas de bloc) → Incroyable. */
 function longRunGain(x){const an=x.id!=null&&ANA[x.id];if(x.sport!=="course"||!x.reps||!/longue/i.test((an&&an.title)||x.title||""))return null;const seg=(v,l)=>{const r=(v.reps||[]).find(q=>q[4]===l&&q[0]>=(l==="Z2"?2400:300)&&q[2]>60&&q[1]>0);return r?r[1]/r[2]:null};
   const z=seg(x,"Z2");if(!z)return null;const t=seg(x,"Tempo");
-  const prev=Object.values(ANA).filter(v=>v&&v.sport==="course"&&/longue/i.test(v.title||"")&&v.date<x.date&&v.date>=HR_STRAP&&!dlOn(v.date)&&seg(v,"Z2")).sort((p,q)=>p.date<q.date?1:-1).slice(0,3);if(prev.length<2)return null;
+  const prev=Object.values(ANA).filter(v=>v&&v.sport==="course"&&/longue/i.test(v.title||"")&&!v.gap&&v.date<x.date&&v.date>=HR_STRAP&&!dlOn(v.date)&&seg(v,"Z2")).sort((p,q)=>p.date<q.date?1:-1).slice(0,3);if(prev.length<2)return null;
   const mz=mean(prev.map(v=>seg(v,"Z2"))),pt=prev.map(v=>seg(v,"Tempo")).filter(Boolean),mt=pt.length>=2?mean(pt):null;
   return {z:(z/mz-1)*100,t:t&&mt?(t/mt-1)*100:null,n:prev.length}}
 function gradeOf(x){let g=x.grade||(x.verdict==="just"?"Justifiée":x.verdict==="warn"?"Moyenne":x.verdict==="up"?"Excellente":"Bonne");if(g==="Excellente"&&!x.grade&&x.sport!=="nat"&&hrAbove(x)>2.5)g="Bonne";
