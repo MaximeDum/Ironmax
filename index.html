@@ -1340,7 +1340,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.88"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.89"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1447,7 +1447,7 @@ async function analyzeRecent(acts){
       // dérive jugée avec le contexte : au lendemain d'une grosse séance (charge ≥ 120), jusqu'à 8 % est attendu
       if(res.sum&&res.sum.drift!=null&&!res.sum.n&&res.sum.drift>5&&res.sum.drift<=8){const prev=addDays(a.date,-1),ld=acts.filter(x=>x.date===prev).reduce((t,x)=>t+(x.icu_training_load||0),0);
         if(ld>=120){res.verdict="ok";res.comment=res.comment.replace("marquée : chaleur, hydratation ou fatigue","attendue au lendemain de ta grosse séance d'hier")}}
-      ANA[a.id]={title:ps.title,comment:res.comment+(estPart>.02?` · Puissance estimée par la FC sur ${Math.round(estPart*((a.elapsed_time||a.moving_time)/60))} min (capteur décroché).`:"")+(a.parts?` · Séance en ${a.parts.length} parties, analysée d'un seul tenant.`:"")+(outdoorRide(a)&&res.reps.length?" · Blocs en puissance normalisée (sortie extérieure, roue libre comprise).":""),verdict:res.verdict,est:estPart>.02?1:0,reps:(res.z2?[[res.z2[0],Math.round(res.z2[1]*100)/100,Math.round(res.z2[2]),0,"Z2",0,null,res.z2[3]||0,res.z2[4]||0]]:[]).concat(res.reps.map(r=>[r.dur,Math.round(r.v*100)/100,Math.round(r.hr),0,r.label||null,r.gps?1:0,r.s!=null?Math.round(r.s):null])),recs:res.recs.map(r=>[r.dur,Math.round(r.drop60)]),gps:res.gpsJ?[res.gpsJ.n,Math.round(res.gpsJ.raw),Math.round(res.gpsJ.fix)]:undefined,ou:res.reps.some(r=>r.ou)?res.reps.map(r=>r.ou?[r.ou.pk,r.ou.tr,r.ou.pU,r.ou.pO]:null):undefined,sum:res.sum,sport:a.sp,date:a.date,av:AV,fixAt:bf?bf.at:undefined,z2d:(a.sp==="velo"&&["long","brick","sim"].includes(ps.k))?(()=>{try{return z2DriftOf({watts:st.watts,heartrate:st.heartrate},INP.ftp)}catch(e){return null}})():null};
+      ANA[a.id]={title:ps.title,comment:res.comment+(estPart>.02?` · Puissance estimée par la FC sur ${Math.round(estPart*((a.elapsed_time||a.moving_time)/60))} min (capteur décroché).`:"")+(a.parts?` · Séance en ${a.parts.length} parties, analysée d'un seul tenant.`:"")+(outdoorRide(a)&&res.reps.length?" · Blocs en puissance normalisée (sortie extérieure, roue libre comprise).":""),verdict:res.verdict,est:estPart>.02?1:0,gap:res.gap||undefined,reps:(res.z2?[[res.z2[0],Math.round(res.z2[1]*100)/100,Math.round(res.z2[2]),0,"Z2",0,null,res.z2[3]||0,res.z2[4]||0]]:[]).concat(res.reps.map(r=>[r.dur,Math.round(r.v*100)/100,Math.round(r.hr),0,r.label||null,r.gps?1:0,r.s!=null?Math.round(r.s):null])),recs:res.recs.map(r=>[r.dur,Math.round(r.drop60)]),gps:res.gpsJ?[res.gpsJ.n,Math.round(res.gpsJ.raw),Math.round(res.gpsJ.fix)]:undefined,ou:res.reps.some(r=>r.ou)?res.reps.map(r=>r.ou?[r.ou.pk,r.ou.tr,r.ou.pU,r.ou.pO]:null):undefined,sum:res.sum,sport:a.sp,date:a.date,av:AV,fixAt:bf?bf.at:undefined,z2d:(a.sp==="velo"&&["long","brick","sim"].includes(ps.k))?(()=>{try{return z2DriftOf({watts:st.watts,heartrate:st.heartrate},INP.ftp)}catch(e){return null}})():null};
     }catch(e){}
   }
   const keys=Object.keys(ANA).sort((x,y)=>(ANA[x].date<ANA[y].date?1:-1));keys.slice(80).forEach(k=>delete ANA[k]);lsSet("ironmax.ana",ANA);
@@ -2540,6 +2540,8 @@ function stepsBase(k,p,min,phase){
   const np=nutriPlan({d:["long","brick","sim"].includes(k)?"velo":"course",min},phase);
   const fmtT=m=>m>=60?Math.floor(m/60)+"h"+pad(m%60):m+"'";
   const nut=np?(np.sched?[["Ravito à emporter",np.lines.join(" · ")],["Quand",np.sched.map(([m,u])=>(m?fmtT(m):"départ")+" "+u).join(" · ")]].concat(np.water?[["",np.water]]:[]).concat([["",np.timing]]):[["Ravito",np.lines.join(" · ")]]):[];
+  // vélo sans capteur (Look) : la séance est décrite à la FC, pas de watts à calculer
+  if(p.look&&p.txt)return [["Au cardio (sans capteur)",p.txt.replace(/^Sur le Look, sans capteur : à la FC\.\s*/,"")]].concat(["long","brick","sim"].includes(k)?nut:[]);
   switch(k){
     case"vo2":return [["Échauffement","10' progressif"],["Corps de séance",p.sets+" à "+Wt(p.w,"vo2")+" W · récup "+p.rec+" à "+Wt(.5,"vo2")+" W"],["Fin de séance","5' Z2 + 5' souple (récup du dernier bloc comprise)"]];
     case"ss":case"thr":case"ef":case"im":
@@ -2589,6 +2591,7 @@ function stepsBase(k,p,min,phase){
 function mainTarget(k,p){
   if(p.test)return p.test==="VMA"?"Test 6'":"Test 20'";
   if(p.race)return "";
+  if(p.look){const m=[...String(p.txt||"").matchAll(/FC (\d{3})\s*[-–]\s*(\d{3}) bpm/g)].pop();return m?"FC "+m[1]+"–"+m[2]:"À la FC"}   // Look : pas de watts
   if(p.ou)return Wt(p.ou[0],k)+" / "+Wt(p.ou[1],k)+" W";
   if(["ss","thr","ef","im","vo2"].includes(k)&&p.w)return Wt(p.w,k)+" W";
   if(k==="tempo")return Wt(p.w,"tempo")+" W";
@@ -2717,15 +2720,15 @@ function hrAdjust(x){
   return Object.assign({},x,{comment:c,verdict:top?"up":"ok"})}
 function hrAbove(x){try{const e=hrExpect(x),w=e&&e.filter(r=>!r.z2);if(!w||!w.length)return 0;return w.reduce((t,r)=>t+r.d,0)/w.length}catch(e){return 0}}
 // Excellente = cible tenue avec de la marge… et un cœur pas au-dessus de l'attendu (> +2 bpm en moyenne sur les blocs → Bonne)
-/* Sorties longues course : vitesse produite par battement (Z2 et bloc de fin) comparée à la moyenne des 3 dernières sorties longues
+/* Sorties longues course : vitesse produite par battement (Z2 et bloc de fin, allures ajustées au dénivelé) comparée à la meilleure des 3 dernières sorties longues plates
    (ceinture, hors décharge). ≥ +1,5 % sur un segment → Excellente ; ≥ +2,5 % sur les deux (ou sur la Z2 seule s'il n'y a pas de bloc) → Incroyable. */
 function longRunGain(x){const an=x.id!=null&&ANA[x.id];if(x.sport!=="course"||!x.reps||!/longue/i.test((an&&an.title)||x.title||""))return null;const seg=(v,l)=>{const r=(v.reps||[]).find(q=>q[4]===l&&q[0]>=(l==="Z2"?2400:300)&&q[2]>60&&q[1]>0);return r?r[1]/r[2]:null};
   const z=seg(x,"Z2");if(!z)return null;const t=seg(x,"Tempo");
   const prev=Object.values(ANA).filter(v=>v&&v.sport==="course"&&/longue/i.test(v.title||"")&&!v.gap&&v.date<x.date&&v.date>=HR_STRAP&&!dlOn(v.date)&&seg(v,"Z2")).sort((p,q)=>p.date<q.date?1:-1).slice(0,3);if(prev.length<2)return null;
-  const mz=mean(prev.map(v=>seg(v,"Z2"))),pt=prev.map(v=>seg(v,"Tempo")).filter(Boolean),mt=pt.length>=2?mean(pt):null;
+  const mz=Math.max(...prev.map(v=>seg(v,"Z2"))),pt=prev.map(v=>seg(v,"Tempo")).filter(Boolean),mt=pt.length>=2?Math.max(...pt):null;   // contre la MEILLEURE des 3 dernières : on ne progresse pas en battant une vieille séance moyenne
   return {z:(z/mz-1)*100,t:t&&mt?(t/mt-1)*100:null,n:prev.length}}
 function gradeOf(x){let g=x.grade||(x.verdict==="just"?"Justifiée":x.verdict==="warn"?"Moyenne":x.verdict==="up"?"Excellente":"Bonne");if(g==="Excellente"&&!x.grade&&x.sport!=="nat"&&hrAbove(x)>2.5)g="Bonne";
-  if(!x.grade&&(g==="Bonne"||g==="Excellente")&&!dlOn(x.date)){const L=longRunGain(x);if(L){const both=L.t!=null?L.z>=2.5&&L.t>=2.5:L.z>=2.5;if(both)return"Incroyable";if(L.z>=1.5||(L.t!=null&&L.t>=1.5))g="Excellente"}}
+  if(!x.grade&&(g==="Bonne"||g==="Excellente")&&!dlOn(x.date)){const L=longRunGain(x);if(L){const both=L.t!=null?L.z>=2.5&&L.t>=2.5:L.z>=2.5;if(both)return"Incroyable";return L.z>=1.5||(L.t!=null&&L.t>=1.5)?"Excellente":"Bonne"}}   // sortie longue : la comparaison décide seule (pas de « FC sous l'attendu » sur un tempo de fin de sortie)
   return isIncredible(x,g)?"Incroyable":g}
 function repTable(x){if(x.reps)x=Object.assign({},x,{reps:x.reps.filter(r=>r&&r[0]>0&&r[1]>0)});if(!x.reps||!x.reps.length)return"";const nat=x.sport==="nat",bike=x.sport==="velo",rc=!nat&&x.recs&&x.recs.length;
   const E0=hrExpect(x),okRows=x.reps.filter(r=>r[2]>60&&r[1]>0),E=E0&&E0.length===okRows.length?E0:null;let ei=0;
