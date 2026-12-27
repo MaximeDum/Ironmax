@@ -144,9 +144,18 @@
       return res;
     }
     // --- séance fractionnée
-    let reps = detectReps(val, plan);
+    // Les tours de montre font référence (Maxime les appuie proprement) : s'ils correspondent au format prévu
+    // (durée ±30 %, intensité au-dessus de l'endurance), ce sont eux les blocs. La détection automatique ne sert qu'à défaut.
+    let reps = null;
+    if (!st.forced && st.laps && st.laps.length && plan.repSec) {
+      const base = median(val.filter(x => x > 0)) || 0;
+      const okL = st.laps.map(l => [Math.max(0, l[0]), Math.min(l[1], val.length)]).filter(l => { const d = l[1] - l[0]; if (!(plan.rs || [plan.repSec]).some(R => d >= R * 0.7 && d <= R * 1.3)) return false;
+        const v = mean(val.slice(l[0], l[1]).filter(x => x > 0)); return v >= plan.target * 0.85 || v >= base * 1.08; });
+      if (okL.length >= Math.min(plan.n || 2, 2)) { reps = okL.slice(0, Math.max(plan.n || okL.length, okL.length)); res.src = "laps"; }
+    }
+    if (!reps) { reps = detectReps(val, plan); res.src = "auto"; }
     // tours de la montre : complètent la détection auto (ex. bloc ralenti par le GPS), sans la remplacer (tours souvent appuyés en retard)
-    if (st.laps && st.laps.length && reps.length < plan.n) {
+    if (res.src === "auto" && st.laps && st.laps.length && reps.length < plan.n) {
       const ov = (x, y) => Math.max(0, Math.min(x[1], y[1]) - Math.max(x[0], y[0]));
       (() => { const pw = st.power, rp = pw && reps.length ? mean(reps.map(r => mean(pw.slice(r[0], r[1]).filter(x => x > 0)))) : null;
         return st.laps.filter(l => { const d = l[1] - l[0]; if (d < plan.repSec * 0.7 || d > plan.repSec * 1.3) return false;
@@ -159,7 +168,7 @@
     if (st.forced && st.laps && st.laps.length) reps = st.laps.map(l => [Math.max(0, l[0]), Math.min(l[1], val.length)]).filter(l => l[1] - l[0] >= 30);
     // tours de la montre qui correspondent au format prévu : ils priment sur un bloc détecté plus court (allure qui chute
     // dans un virage, à un feu…) — le tour appuyé par l'athlète dit où le bloc commence et finit vraiment
-    if (st.laps && st.laps.length && reps.length) {
+    if (res.src === "auto" && st.laps && st.laps.length && reps.length) {
       const ov = (x, y) => Math.max(0, Math.min(x[1], y[1]) - Math.max(x[0], y[0]));
       const okL = st.laps.filter(l => { const d = l[1] - l[0]; return d >= plan.repSec * 0.7 && d <= plan.repSec * 1.3; });
       reps = reps.map(r => { const l = okL.find(q => ov(q, r) >= (r[1] - r[0]) * 0.6 && q[1] - q[0] > r[1] - r[0] + 15);
@@ -248,6 +257,7 @@
     res.verdict = warn.length ? "warn" : (margin || perfect) ? "up" : "ok";
     const concl = warn.length ? `À surveiller : ${warn.join(", ")}.` : margin ? "Séance maîtrisée avec de la marge : la cible pourra monter si ça se confirme." : perfect ? "Séance exécutée parfaitement : cible tenue, FC sous contrôle." : "Séance maîtrisée.";
     if (note.length) bits.push(note.join(" · "));
+    if (res.src === "laps" && reps.length) bits.push("blocs pris sur tes tours de montre");
     res.comment = bits.join(" · ") + (res.gpsJ ? ` · distance corrigée : ${res.gpsJ.n} saut${res.gpsJ.n > 1 ? "s" : ""} GPS, ${(res.gpsJ.raw/1000).toFixed(1).replace(".", ",")} → ${(res.gpsJ.fix/1000).toFixed(1).replace(".", ",")} km` : "") + ". " + concl + (res.gps ? " ⚠ " + res.gps.join(" ; ") + "." : "");
     return res;
   }
