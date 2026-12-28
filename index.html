@@ -1342,7 +1342,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.94"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.95"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -2734,7 +2734,12 @@ function longRunGain(x){const an=x.id!=null&&ANA[x.id];if(x.sport!=="course"||!x
   const prev=Object.values(ANA).filter(v=>v&&v.sport==="course"&&/longue/i.test(v.title||"")&&!v.gap&&v.date<x.date&&v.date>=HR_STRAP&&!dlOn(v.date)&&seg(v,"Z2")).sort((p,q)=>p.date<q.date?1:-1).slice(0,3);if(prev.length<2)return null;
   const mz=Math.max(...prev.map(v=>seg(v,"Z2"))),pt=prev.map(v=>seg(v,"Tempo")).filter(Boolean),mt=pt.length>=2?Math.max(...pt):null;   // contre la MEILLEURE des 3 dernières : on ne progresse pas en battant une vieille séance moyenne
   return {z:(z/mz-1)*100,t:t&&mt?(t/mt-1)*100:null,n:prev.length}}
-function gradeOf(x){let g=x.grade||(x.verdict==="just"?"Justifiée":x.verdict==="warn"?"Moyenne":x.verdict==="up"?"Excellente":"Bonne");if(g==="Excellente"&&!x.grade&&x.sport!=="nat"&&hrAbove(x)>2.5)g="Bonne";
+/* Natation « Incroyable » : un bloc d'une traite ≥ 1 500 m nagé à ton allure seuil ou plus vite (endurance de nage Ironman),
+   ou ≥ 5 s/100 m plus rapide que tes 3 dernières séances du même type sans FC plus haute (+3 bpm max). */
+function swimIncredible(x){if(x.sport!=="nat"||!x.reps)return false;const css=mmss(INP.css||"1:55")||115,M=x.reps.filter(r=>r[4]==="Bloc principal"||r[4]===SWLAB.main);
+  if(M.length===1&&M[0][3]>=1500&&M[0][1]>0&&100/M[0][1]<=css)return true;
+  const S=x.sum||{};if(S.dRef!=null&&S.dRef<=-5&&!/FC \+([4-9]|\d\d)/.test(x.comment||""))return true;return false}
+function gradeOf(x){if(!x.grade&&x.verdict!=="warn"&&!dlOn(x.date)&&swimIncredible(x))return"Incroyable";let g=x.grade||(x.verdict==="just"?"Justifiée":x.verdict==="warn"?"Moyenne":x.verdict==="up"?"Excellente":"Bonne");if(g==="Excellente"&&!x.grade&&x.sport!=="nat"&&hrAbove(x)>2.5)g="Bonne";
   if(!x.grade&&(g==="Bonne"||g==="Excellente")&&!dlOn(x.date)){const L=longRunGain(x);if(L){const both=L.t!=null?L.z>=2.5&&L.t>=2.5:L.z>=2.5;if(both)return"Incroyable";return L.z>=1.5||(L.t!=null&&L.t>=1.5)?"Excellente":"Bonne"}}   // sortie longue : la comparaison décide seule (pas de « FC sous l'attendu » sur un tempo de fin de sortie)
   return isIncredible(x,g)?"Incroyable":g}
 function repTable(x){if(x.reps)x=Object.assign({},x,{reps:x.reps.filter(r=>r&&r[0]>0&&r[1]>0)});if(!x.reps||!x.reps.length)return"";const nat=x.sport==="nat",bike=x.sport==="velo",rc=!nat&&x.recs&&x.recs.length;
