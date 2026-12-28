@@ -1342,7 +1342,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.92"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.94"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1399,7 +1399,7 @@ function planTarget(s){
   if(bike||s.d==="course")return {sport:s.d,n:0,target:0};
   return null;
 }
-const AV=25; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
+const AV=26; // version de l'analyse : une séance analysée avec une version plus ancienne est ré-analysée
 /* Dérive de la Z2 après les blocs (sorties longues) : FC en Z2 avant le 1er bloc vs après le dernier, à puissance comparable */
 function z2DriftOf(st,ftp){const w=st.watts,h=st.heartrate;if(!w||!h||!ftp)return null;const n=Math.min(w.length,h.length);if(n<3600)return null;
   const sm=k=>{const o=new Array(n);let acc=0;for(let i=0;i<n;i++){acc+=(w[i]||0);if(i>=k)acc-=(w[i-k]||0);o[i]=acc/Math.min(i+1,k)}return o},w30=sm(30),w60=sm(60);
@@ -1420,7 +1420,9 @@ async function analyzeRecent(acts){
     const needV=false; // allure à 140 : calculée depuis les blocs (modèle FC personnel), plus besoin des flux
     const bf=BLKFIX[a.id];if(bf&&ANA[a.id]&&ANA[a.id].fixAt!==bf.at)delete ANA[a.id];
     if(a.date<since&&!bf||(!needV&&ANA[a.id]&&((ANA[a.id].sport==="nat"?(ANA[a.id].av===AV&&!(a.fixed&&ANA[a.id].sum&&ANA[a.id].sum.dist!==a.distance)):ANA[a.id].av===AV))))continue;
-    if(a.sp==="nat"){await swimFillHr(a);const r=swimAna(a);if(r)ANA[a.id]=r;continue}
+    if(a.sp==="nat"){if(!SWIMFIX[a.id]&&!SWLAPS[a.id]){const W=await swimLaps(a);   // tours de montre d'abord
+        if(W.length>=2){SWLAPS[a.id]={laps:W.map(l=>({d:l.d,t:l.t,hr:l.hr||0})),at:Date.now()};lsSet("ironmax.swlaps",SWLAPS)}}   // distances et temps de la montre tels quels ; les rôles (échauf, blocs, calme) sont déduits
+      await swimFillHr(a);const r=swimAna(a);if(r)ANA[a.id]=r;continue}
     if(!(a.sp==="velo"||a.sp==="course")||(a.moving_time||0)<1200)continue;
     const ps=plannedFor(a.date,a.sp,a);
     if(ps&&ps.p&&ps.p.test==="RAMP"&&a.sp==="velo"){try{const st=await actStreams(a,"time,watts,heartrate");const t=st.time||[],w=st.watts||[];let best=0,q=[],acc=0;
@@ -1495,6 +1497,7 @@ function fillPowerDropouts(st,date){
 async function apiGetAbs(url){const r=await fetch(url,{headers:{Authorization:"Basic "+btoa("API_KEY:"+CFG.key)}});if(!r.ok)throw new Error(r.status);return r.json()}
 /* ============ RESSENTI APRÈS SYNCHRO ============ */
 let SWIMFIX=lsGet("ironmax.swimfix",{});
+let SWLAPS=lsGet("ironmax.swlaps",{});   // tours de la montre (natation), récupérés automatiquement : la référence tant que tu n'as rien corrigé
 /* titres de séance : ceux que tu choisis (ou récupérés de Strava) priment ; sinon le titre d'Intervals, sans le préfixe « Intervals icu: » ajouté par Zwift */
 let NAMES=lsGet("ironmax.names",{});
 const cleanName=n=>String(n||"").replace(/\bIntervals[ .]?icu\s*:\s*/i,"").replace(/\s{2,}/g," ").trim();
@@ -1540,7 +1543,7 @@ function swimRoles(laps,a){
   return L.map((l,i)=>{let role="main";if(L.length>=2&&i===0&&l.d<=500)role="echauf";else if(L.length>=3&&i===L.length-1&&l.d<=400)role="calme";else if(l.w===false)role="recup";
     else if(md&&l.d!==md&&L.filter(q=>q.d===md).length>=3){const pp=PL.find(x=>x.role!=="main"&&x.role!=="echauf"&&x.role!=="calme"&&x.d===l.d);role=pp?pp.role:"autre"}return Object.assign({},l,{role})})}
 function swimMainOf(a){
-  const sf=SWIMFIX[a.id];let laps=sf&&sf.laps?swimRoles(sf.laps,a):null;
+  const sf=SWIMFIX[a.id]||SWLAPS[a.id];let laps=sf&&sf.laps?swimRoles(sf.laps,a):null;
   if(laps&&laps.length){const m=laps.filter(l=>l.role==="main");if(m.length){const d=m.reduce((t,l)=>t+l.d,0),t=m.reduce((u,l)=>u+l.t,0),hr=m.filter(l=>l.hr).reduce((u,l)=>u+l.hr*l.t,0)/Math.max(1,m.filter(l=>l.hr).reduce((u,l)=>u+l.t,0));return {d,t,p:t/(d/100),hr:hr||null,laps,src:"tours"}}}
   if(!a.distance)return null;const t=swimTime(a);return {d:a.distance,t,p:t/(a.distance/100),hr:a.average_heartrate||null,laps:null,src:"séance"}}
 function swimKind(a){const ps=plannedFor(a.date,"nat",a);if(ps&&ps.p&&ps.p.var)return String(ps.p.var);
@@ -1599,7 +1602,7 @@ async function swimLaps(a){
 }
 async function swimFixPopup(id){
   const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===String(id));if(!a)return;
-  let laps=(SWIMFIX[id]&&SWIMFIX[id].laps)||null,watch=(SWIMFIX[id]&&SWIMFIX[id].watch)||a.watchDist||a.distance,note="";
+  let laps=(SWIMFIX[id]&&SWIMFIX[id].laps)||(SWLAPS[id]&&SWLAPS[id].laps&&JSON.parse(JSON.stringify(SWLAPS[id].laps)))||null,watch=(SWIMFIX[id]&&SWIMFIX[id].watch)||a.watchDist||a.distance,note="";
   if(!laps){$("#sheet").innerHTML=`<div class="grab"></div><h3>🏊 Corriger la natation</h3><div class="muted">Récupération des tours de la montre…</div>`;$("#ov").classList.add("show");
     const W=await swimLaps(a),PL=swimPlanLaps(a);
     if(PL&&W.length>=2){laps=swimAlign(W,PL);const nm=PL.filter(x=>x.role==="main").length,wm=laps.filter(l=>l.role==="main").length;
@@ -2923,6 +2926,7 @@ function shareSess(id){
   if(main.length>1){const same=nat?main.every(r=>r[3]===main[0][3]):main.every(r=>Math.abs(r[0]-main[0][0])<20),T=main.reduce((t,r)=>t+r[0],0),D=nat?main.reduce((t,r)=>t+(r[3]||0),0):0;
     const avg=nat?D/T:bike?main.reduce((t,r)=>t+r[1]*r[0],0)/T:main.reduce((t,r)=>t+r[1]*r[0],0)/T;
     head=`${same?main.length+" × "+(nat?main[0][3]+" m":hm(main[0][0]/60)):main.length+" répétitions"} à <b>${pace(avg)}${unit}</b>`}
+  else if(main.length===1){const r=main[0];head=`${nat&&r[3]?Number(r[3]).toLocaleString("fr-FR")+" m d'une traite":hm(r[0]/60)+" de bloc"} à <b>${pace(r[1])}${unit}</b>`}
   const hrs=main.filter(r=>r[2]>60).map(r=>r[2]),hrM=hrs.length?Math.round(hrs.reduce((p,q)=>p+q,0)/hrs.length):null;
   const big=indoor||!swD?hm((a.moving_time||0)/60):nat?Math.round(swD).toLocaleString("fr-FR")+"<small> m</small>":frn((a.distance/1000).toFixed(1))+"<small> km</small>";
   const st=(k,v)=>v?`<div class="ssd"><small>${k}</small><b>${v}</b></div>`:"";
@@ -2933,7 +2937,7 @@ function shareSess(id){
   let segs=[];
   if(nat&&reps.length){reps.forEach(r=>{const isM=!r[4]||/^Bloc/.test(r[4]),k=isM?"Bloc principal":r[4],last=segs[segs.length-1];
       if(last&&last.k===k){last.t+=r[0];last.d+=r[3]||0;last.n++;if((r[3]||0)!==last.d0)last.same=0}else segs.push({k,t:r[0],d:r[3]||0,d0:r[3]||0,same:1,n:1,m:isM,v:k===RAP})});
-    segs.forEach(g=>g.txt=g.m?(main.every(r=>r[3]===main[0][3])?g.n+" × "+main[0][3]+" m":g.n+" rép. · "+g.d.toLocaleString("fr-FR")+" m"):g.n>1&&g.same?g.n+"×"+g.d0+" m":g.d.toLocaleString("fr-FR")+" m")}
+    segs.forEach(g=>g.txt=g.m?(main.every(r=>r[3]===main[0][3])&&g.n>1?g.n+" × "+main[0][3]+" m":g.n+" rép. · "+g.d.toLocaleString("fr-FR")+" m"):g.n>1&&g.same?g.n+"×"+g.d0+" m":g.d.toLocaleString("fr-FR")+" m")}
   else if(main.length&&main[0][6]!=null){const T=a.moving_time||0,s0=main[0][6],e1=main[main.length-1][6]+main[main.length-1][0];
     if(T&&e1<=T*1.05){if(s0>60)segs.push({k:"Échauffement",t:s0,txt:hm(s0/60)});segs.push({k:"Bloc principal",t:e1-s0,m:1,txt:main.length+" × "+hm(main[0][0]/60)});if(T-e1>60)segs.push({k:"Fin",t:T-e1,txt:hm((T-e1)/60)})}}
   const segH=segs.length>1?(()=>{const T=segs.reduce((t,g)=>t+g.t,0);return `<div style="margin-top:14px"><div style="display:flex;gap:3px;height:12px">${segs.map(g=>`<i style="flex:${g.t/T};border-radius:4px;background:${g.m?col:"rgba(255,255,255,.18)"};${g.v?`background:${col};opacity:.5`:""}"></i>`).join("")}</div>
