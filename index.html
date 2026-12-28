@@ -2937,7 +2937,7 @@ function shareSess(id){
   let segs=[];
   if(nat&&reps.length){reps.forEach(r=>{const isM=!r[4]||/^Bloc/.test(r[4]),k=isM?"Bloc principal":r[4],last=segs[segs.length-1];
       if(last&&last.k===k){last.t+=r[0];last.d+=r[3]||0;last.n++;if((r[3]||0)!==last.d0)last.same=0}else segs.push({k,t:r[0],d:r[3]||0,d0:r[3]||0,same:1,n:1,m:isM,v:k===RAP})});
-    segs.forEach(g=>g.txt=g.m?(main.every(r=>r[3]===main[0][3])&&g.n>1?g.n+" × "+main[0][3]+" m":g.n+" rép. · "+g.d.toLocaleString("fr-FR")+" m"):g.n>1&&g.same?g.n+"×"+g.d0+" m":g.d.toLocaleString("fr-FR")+" m")}
+    segs.forEach(g=>g.txt=g.m?(main.every(r=>r[3]===main[0][3])&&g.n>1?g.n+" × "+main[0][3]+" m":g.n>1?g.n+" rép. · "+g.d.toLocaleString("fr-FR")+" m":g.d.toLocaleString("fr-FR")+" m"):g.n>1&&g.same?g.n+"×"+g.d0+" m":g.d.toLocaleString("fr-FR")+" m")}
   else if(main.length&&main[0][6]!=null){const T=a.moving_time||0,s0=main[0][6],e1=main[main.length-1][6]+main[main.length-1][0];
     if(T&&e1<=T*1.05){if(s0>60)segs.push({k:"Échauffement",t:s0,txt:hm(s0/60)});segs.push({k:"Bloc principal",t:e1-s0,m:1,txt:main.length+" × "+hm(main[0][0]/60)});if(T-e1>60)segs.push({k:"Fin",t:T-e1,txt:hm((T-e1)/60)})}}
   const segH=segs.length>1?(()=>{const T=segs.reduce((t,g)=>t+g.t,0);return `<div style="margin-top:14px"><div style="display:flex;gap:3px;height:12px">${segs.map(g=>`<i style="flex:${g.t/T};border-radius:4px;background:${g.m?col:"rgba(255,255,255,.18)"};${g.v?`background:${col};opacity:.5`:""}"></i>`).join("")}</div>
