@@ -69,16 +69,26 @@ nav.tabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-item
 nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs button.on{color:var(--acc)}
 /* médailles */
-.awg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.awt{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:10px 4px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
-.awt b{font-size:11.5px;line-height:1.2}.awt small{font-size:11px;color:var(--txt)}.awt small.mut{color:var(--mut);font-size:10px}.awn{position:absolute;top:6px;right:6px;font-style:normal;font-size:9px;font-weight:700;background:var(--acc);color:#fff;border-radius:8px;padding:1px 6px}
-.awbar{display:block;width:80%;height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:3px}.awbar span{display:block;height:100%;background:#C471F5;border-radius:3px}.awbar.big{width:70%;height:8px;margin:14px auto 6px}
+.awcab{margin:14px 0 18px;border-radius:18px;padding:10px;background:linear-gradient(160deg,#3A2A1E,#21170F 55%,#2C1F15);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.45)}
+.awhead{display:flex;justify-content:space-between;align-items:baseline;padding:2px 6px 9px;color:#E9D9C4;font-family:var(--disp);font-weight:700;font-size:15px;letter-spacing:.02em}.awhead small{font-family:inherit;font-weight:500;font-size:12px;color:#B79F84}
+.awin{position:relative;border-radius:10px;overflow:hidden;background:linear-gradient(180deg,#151a20,#0e1216);box-shadow:inset 0 0 0 1px rgba(0,0,0,.6),inset 0 6px 18px rgba(0,0,0,.7)}
+.awglass{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.07) 0,rgba(255,255,255,.02) 28%,transparent 29%,transparent 60%,rgba(255,255,255,.035) 61%,transparent 75%)}
+.awshelf{position:relative;padding-top:12px;background:radial-gradient(ellipse 55% 85% at 50% 0,rgba(255,228,180,.13),transparent 70%)}
+.awrow{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:0 6px;align-items:end}.awt .awbar{margin-bottom:0}.awt:not(:has(.awbar)){padding-bottom:13px}
+.awplank{height:9px;margin:0 -1px;background:linear-gradient(180deg,#7A5A3E,#4B3523 45%,#2A1C12);box-shadow:0 7px 10px rgba(0,0,0,.55);border-top:1px solid rgba(255,220,170,.25)}
+.awt{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 2px 5px;min-width:0}.awt svg{filter:drop-shadow(0 6px 5px rgba(0,0,0,.55));transition:transform .2s}.awt:active svg{transform:scale(.94)}
+.awpl{display:flex;flex-direction:column;justify-content:center;height:46px;width:100%;margin-top:4px;padding:3px 2px;border-radius:4px;background:linear-gradient(180deg,rgba(201,162,74,.16),rgba(201,162,74,.06));border:1px solid rgba(201,162,74,.22)}
+.awpl b{display:block;font-size:9.5px;line-height:1.15;color:#EADBC2;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.awpl small{display:block;font-size:10px;color:#C9A24A;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.awn{position:absolute;top:2px;right:12%;width:9px;height:9px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #151a20,0 0 10px var(--acc)}
+.awbar{display:block;width:78%;height:4px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:4px}.awbar span{display:block;height:100%;background:linear-gradient(90deg,#8C5E0C,#FFD86B);border-radius:3px}.awbar.big{width:70%;height:8px;margin:14px auto 6px}
+.awdot{display:block;width:16px;height:16px;border-radius:50%;margin:0 auto 4px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .awcount{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}.awcount b{font-family:var(--disp);font-size:26px;display:block}.awcount small{color:var(--mut);font-size:11px}
 .awdeb{display:flex;flex-direction:column;gap:6px;margin-top:12px}.awdeb button{display:flex;align-items:center;gap:10px;text-align:left;padding:6px 10px;border-radius:12px;background:rgba(255,216,107,.08);border:1px solid rgba(255,216,107,.25)}.awdeb b{display:block;font-size:13px}.awdeb small{color:var(--mut);font-size:12px}
 .awov{position:fixed;inset:0;z-index:100;background:rgba(6,8,11,.0);display:flex;align-items:center;justify-content:center;transition:background .3s}.awov.on{background:rgba(6,8,11,.94);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .awov canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.awglow{position:absolute;width:520px;height:520px;left:50%;top:38%;transform:translate(-50%,-50%) scale(.2);opacity:0;transition:all .9s cubic-bezier(.2,.8,.2,1);pointer-events:none}.awov.on .awglow{opacity:1;transform:translate(-50%,-50%) scale(1);animation:awpulse 2.4s ease-in-out .9s infinite}
 .awbox{position:relative;text-align:center;padding:20px;max-width:340px}.awlab{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut);opacity:0;transform:translateY(8px);transition:all .4s .5s}.awov.on .awlab{opacity:1;transform:none}
 .awmed{position:relative;display:inline-block;line-height:0;margin:10px 0;transform:perspective(700px) rotateY(540deg) scale(.2);opacity:0}.awov.on .awmed{animation:awflip 1.1s cubic-bezier(.17,.89,.32,1.2) forwards}.awov.lk.on .awmed{animation:awpop .5s ease forwards}
-.awshine{position:absolute;inset:0;overflow:hidden;pointer-events:none;clip-path:circle(36% at 50% 56%)}.awov.tr .awshine{clip-path:circle(44% at 50% 50%)}.awshine:after{content:"";position:absolute;top:-20%;left:-60%;width:40%;height:140%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:rotate(15deg);animation:awsh 2.8s ease-in-out 1.1s infinite}.awov.lk .awshine{display:none}
+.awshine{position:absolute;inset:0;overflow:hidden;pointer-events:none;clip-path:circle(63px at 95px 144px)}.awov.tr .awshine{clip-path:path('M51.3 26.6h87.4v11.4c0 41.8-19 68.4-43.7 68.4S51.3 79.8 51.3 38z')}.awshine:after{content:"";position:absolute;top:-20%;left:-60%;width:40%;height:140%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:rotate(15deg);animation:awsh 2.8s ease-in-out 1.1s infinite}.awov.lk .awshine{display:none}
 .awbox h2{font-family:var(--disp);font-size:24px;margin:6px 0 2px;opacity:0;transform:translateY(10px);transition:all .45s .9s}.awval{font-family:var(--disp);font-size:30px;font-weight:800;opacity:0;transform:scale(.8);transition:all .45s 1.05s}.awbox p{margin:6px 0;opacity:0;transition:opacity .4s 1.2s}.awbox .btn,.awbox .awbar{opacity:0;transition:opacity .4s 1.3s}
 .awov.on h2,.awov.on .awbox p,.awov.on .btn,.awov.on .awbar{opacity:1;transform:none}.awov.on .awval{opacity:1;transform:none}
 @keyframes awflip{0%{transform:perspective(700px) rotateY(540deg) scale(.2);opacity:0}60%{opacity:1}100%{transform:perspective(700px) rotateY(0) scale(1);opacity:1}}
@@ -1363,7 +1373,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.97"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.98"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -3380,19 +3390,47 @@ function awardsCompute(){
   if(!AWSEEN){AWSEEN={};const lim=new Date();lim.setDate(lim.getDate()-7);Object.values(AWARDS).forEach(o=>{if(!o.locked&&o.date<dkey(lim))AWSEEN[o.id]=1});lsSet("ironmax.awseen",AWSEEN)}}
 function awList(){awardsCompute();return Object.values(AWARDS)}
 function awForAct(id){return awList().filter(o=>!o.locked&&String(o.act)===String(id))}
-function awMedal(o,sz){const c=AWTIER[o.tier]||AWTIER.bronze,lk=o.locked,id="g"+Math.random().toString(36).slice(2,8);
-  const ic=o.kind==="trophy"?`<path d="M38 30h24v10c0 10-5 17-12 17s-12-7-12-17z" fill="${c[1]}" opacity=".9"/><path d="M38 33h-6c0 7 3 11 7 12M62 33h6c0 7-3 11-7 12" stroke="${c[1]}" stroke-width="3" fill="none"/><rect x="46" y="57" width="8" height="7" fill="${c[1]}"/><rect x="40" y="64" width="20" height="5" rx="2" fill="${c[1]}"/>`
-    :`<text x="50" y="${o.kind==="ms"?56:58}" text-anchor="middle" font-size="${o.kind==="ms"?20:26}" ${o.kind==="ms"?`font-weight="800" fill="${c[1]}" font-family="var(--disp)"`:""}>${o.kind==="ms"?esc(String(o.val).replace(/ (km|h)$/,"")).slice(0,6):AWSP[o.sp]||"⭐"}</text>`;
-  return `<svg viewBox="0 0 100 100" width="${sz}" height="${sz}" style="${lk?"filter:grayscale(1);opacity:.45":""}"><defs><radialGradient id="${id}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${c[2]}"/><stop offset=".45" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></radialGradient></defs>
-   ${o.kind==="trophy"?"":`<path d="M34 6l8 22h16l8-22" fill="${c[1]}" opacity=".7"/>`}<circle cx="50" cy="${o.kind==="trophy"?50:56}" r="${o.kind==="trophy"?44:36}" fill="url(#${id})"/><circle cx="50" cy="${o.kind==="trophy"?50:56}" r="${o.kind==="trophy"?38:30}" fill="none" stroke="${c[2]}" stroke-opacity=".7" stroke-width="2"/>
-   <g ${o.kind==="trophy"?"":'transform="translate(0,4)"'}>${ic}</g>${lk?`<g><circle cx="74" cy="78" r="11" fill="#20262E"/><path d="M70 78v-3a4 4 0 0 1 8 0v3M68 78h12v8H68z" fill="none" stroke="#9AA3AF" stroke-width="2"/></g>`:""}</svg>`}
-function awTile(o){const nw=!o.locked&&AWSEEN&&!AWSEEN[o.id];return `<button class="awt" data-act="award" data-v="${esc(o.id)}">${awMedal(o,62)}${nw?'<i class="awn">nouveau</i>':""}<b>${esc(o.title)}</b><small>${esc(o.val||"")}</small>${o.locked?`<span class="awbar"><span style="width:${Math.round((o.prog||0)*100)}%"></span></span>`:`<small class="mut">${fdate(o.date)}</small>`}</button>`}
-function vTrophees(){const L=awList(),got=L.filter(o=>!o.locked),rec=got.slice().sort((p,q)=>p.date<q.date?1:p.date>q.date?-1:(q.tier==="gold")-(p.tier==="gold")).slice(0,6);
-  const sec=(t,arr,note)=>arr.length?`<section class="card"><h3>${t}</h3>${note?`<p class="muted" style="font-size:12px;margin:-4px 0 10px">${note}</p>`:""}<div class="awg">${arr.map(awTile).join("")}</div></section>`:"";
+// pictogrammes gravés (traits, repère 24×24) — pas d'emoji
+const AWGLY={velo:'<circle cx="5.5" cy="16" r="3.6"/><circle cx="18.5" cy="16" r="3.6"/><path d="M5.5 16l4-7.5h6l3 7.5M9.5 8.5l3.5 7.5h5.5M13.8 5.5h3"/>',
+  course:'<circle cx="14.5" cy="4.2" r="1.7"/><path d="M8 21.5l3.4-6 3.2 2.6v4.4M11.4 15.5l-1-5.5 4.6-1.4 2.8 3.4 2.6.6M6.2 11.8l4.2-1.8"/>',
+  nat:'<circle cx="17.5" cy="7.5" r="1.7"/><path d="M5 13.5l4.5-4.5 3.5 2.5 3-2M2.5 17.5c1.6 0 1.6-1.3 3.2-1.3s1.6 1.3 3.2 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.2 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.2 1.3M2.5 21c1.6 0 1.6-1.3 3.2-1.3s1.6 1.3 3.2 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.2 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.2 1.3"/>',
+  all:'<path d="M13.5 2.5L5.5 13.5h5.5l-1 8 8-11.5h-5.5z"/>',
+  tri:'<circle cx="7" cy="9" r="3.6"/><circle cx="17" cy="9" r="3.6"/><circle cx="12" cy="16" r="3.6"/>'};
+function awMedal(o,sz){const c=AWTIER[o.tier]||AWTIER.bronze,lk=o.locked,u=Math.random().toString(36).slice(2,8);
+  const ink=lk?"#5B636E":c[1],hi=lk?"#2A3038":c[2];
+  if(o.kind==="trophy"){   // coupe sur socle, plaque gravée
+    const m=lk?["#3A414A","#1E2329","#59616B"]:["#FFD86B","#8C5E0C","#FFF6D2"];
+    return `<svg viewBox="0 0 100 120" width="${sz}" height="${sz*1.2}"><defs>
+      <linearGradient id="cu${u}" x1="0" x2="1"><stop offset="0" stop-color="${m[1]}"/><stop offset=".28" stop-color="${m[0]}"/><stop offset=".42" stop-color="${m[2]}"/><stop offset=".6" stop-color="${m[0]}"/><stop offset="1" stop-color="${m[1]}"/></linearGradient>
+      <linearGradient id="bs${u}" x1="0" x2="0" y2="1"><stop offset="0" stop-color="${lk?"#2B3036":"#3B2A1E"}"/><stop offset="1" stop-color="${lk?"#15181C":"#1C130D"}"/></linearGradient></defs>
+     <path d="M27 14h46v6c0 22-10 36-23 36S27 42 27 20z" fill="url(#cu${u})"/><path d="M27 18c-12 0-15 6-13 13s9 10 16 10M73 18c12 0 15 6 13 13s-9 10-16 10" fill="none" stroke="url(#cu${u})" stroke-width="4.5"/>
+     <ellipse cx="50" cy="14" rx="23" ry="4" fill="${lk?"#262B31":"#A87212"}"/><ellipse cx="50" cy="13.4" rx="21" ry="2.8" fill="${lk?"#1B1F24":"#5E3F08"}"/>
+     <path d="M44 55h12l-2 13h-8z" fill="url(#cu${u})"/><rect x="36" y="67" width="28" height="6" rx="2" fill="url(#cu${u})"/>
+     <rect x="28" y="73" width="44" height="22" rx="3" fill="url(#bs${u})"/><rect x="35" y="79" width="30" height="10" rx="1.5" fill="${lk?"#3A414A":"#C9A24A"}" opacity="${lk?.6:.9}"/>
+     <g transform="translate(40.5,22) scale(.8)" fill="none" stroke="${lk?"#59616B":"#7A520A"}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${AWGLY[o.sp]||AWGLY.all}</g>
+     ${lk?"":`<path d="M33 20c1 14 5 24 11 30" stroke="#fff" stroke-opacity=".45" stroke-width="2.5" fill="none" stroke-linecap="round"/>`}</svg>`}
+  // médaille : ruban bicolore, tranche crantée, face métallique, pictogramme ou chiffre gravé
+  const num=o.kind==="ms"?String(o.val).replace(/\s*(km|h)$/,"").replace(/\s/g," "):"";
+  const glyph=num?`<text x="50" y="${num.length>3?80:82}" text-anchor="middle" font-family="var(--disp)" font-weight="800" font-size="${num.length>4?12.5:num.length>3?15:num.length>2?19:22}" fill="${ink}" letter-spacing="-.5">${esc(num)}</text><text x="50" y="${num.length>3?80:82}" dy=".8" text-anchor="middle" font-family="var(--disp)" font-weight="800" font-size="${num.length>4?12.5:num.length>3?15:num.length>2?19:22}" fill="${hi}" opacity=".35" letter-spacing="-.5">${esc(num)}</text>`
+    :`<g transform="translate(37.4,61) scale(1.05)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="${hi}" stroke-opacity=".55" stroke-width="2" transform="translate(.5,.6)">${AWGLY[o.sp]||AWGLY.all}</g><g stroke="${ink}" stroke-width="2">${AWGLY[o.sp]||AWGLY.all}</g></g>`;
+  const rib=lk?["#2B3036","#1C2026"]:o.kind==="pg"?["#E5333F","#F4F4F4"]:o.kind==="pr"?["#2F6FED","#F4F4F4"]:["#1E2329","#3DDC84"];
+  return `<svg viewBox="0 0 100 120" width="${sz}" height="${sz*1.2}"><defs>
+    <radialGradient id="f${u}" cx=".34" cy=".28" r=".85"><stop offset="0" stop-color="${lk?"#4A515B":c[2]}"/><stop offset=".5" stop-color="${lk?"#2F353D":c[0]}"/><stop offset="1" stop-color="${lk?"#1D2228":c[1]}"/></radialGradient>
+    <linearGradient id="r${u}" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${lk?"#5A626C":c[2]}"/><stop offset=".5" stop-color="${lk?"#2A2F36":c[1]}"/><stop offset="1" stop-color="${lk?"#4A525B":c[0]}"/></linearGradient></defs>
+   <path d="M30 0h17l10 42H40z" fill="${rib[0]}"/><path d="M36 0h5l9.5 42h-5z" fill="${rib[1]}" opacity=".9"/><path d="M70 0H53l-10 42h17z" fill="${rib[0]}" opacity=".85"/><path d="M64 0h-5l-9.5 42h5z" fill="${rib[1]}" opacity=".8"/>
+   <rect x="38" y="38" width="24" height="9" rx="2" fill="url(#r${u})"/>
+   <circle cx="50" cy="76" r="33" fill="url(#r${u})"/><circle cx="50" cy="76" r="31" fill="none" stroke="${lk?"#15181C":c[1]}" stroke-width="2.2" stroke-dasharray="1.2 1.8" opacity=".55"/>
+   <circle cx="50" cy="76" r="27" fill="url(#f${u})"/><circle cx="50" cy="76" r="23.5" fill="none" stroke="${lk?"#59616B":c[2]}" stroke-opacity=".6" stroke-width=".8"/><circle cx="50" cy="76" r="22.5" fill="none" stroke="${lk?"#15181C":c[1]}" stroke-opacity=".5" stroke-width=".8"/>
+   ${glyph}${lk?"":`<path d="M30 64a24 24 0 0 1 18-14" stroke="#fff" stroke-opacity=".5" stroke-width="2" fill="none" stroke-linecap="round"/>`}</svg>`}
+function awTile(o){const nw=!o.locked&&AWSEEN&&!AWSEEN[o.id];return `<button class="awt" data-act="award" data-v="${esc(o.id)}">${awMedal(o,56)}${nw?'<i class="awn"></i>':""}<span class="awpl"><b>${esc(o.title)}</b><small>${esc(o.val||"")}</small></span>${o.locked?`<span class="awbar"><span style="width:${Math.round((o.prog||0)*100)}%"></span></span>`:""}</button>`}
+// armoire à trophées : étagères éclairées, 4 objets par étagère, vitre par-dessus
+function awShelves(arr){const rows=[];for(let i=0;i<arr.length;i+=4)rows.push(arr.slice(i,i+4));return rows.map(r=>`<div class="awshelf"><div class="awrow">${r.map(awTile).join("")}${"<span></span>".repeat(4-r.length)}</div><div class="awplank"></div></div>`).join("")}
+function vTrophees(){const L=awList(),got=L.filter(o=>!o.locked);
   const by=k=>got.filter(o=>o.kind===k).sort((p,q)=>p.date<q.date?1:-1),tr=L.filter(o=>o.kind==="trophy").sort((p,q)=>(!!p.locked-!!q.locked)||((q.prog||0)-(p.prog||0)));
-  const n=k=>got.filter(o=>o.tier===k).length;
-  return `<section class="card awhero"><div class="awcount"><div><b>${n("gold")}</b><small>or</small></div><div><b>${n("silver")}</b><small>argent</small></div><div><b>${n("bronze")}</b><small>bronze</small></div><div><b>${got.filter(o=>o.kind==="trophy").length}<span class="mut" style="font-size:14px">/${tr.length}</span></b><small>trophées</small></div></div></section>
-   ${sec("Récentes",rec)}${sec("Trophées Ironman",tr,"Les vrais caps de la prépa. Touche un trophée pour voir où tu en es.")}${sec("Progrès",by("pg"),"Chaque fois que tu bats ta référence au même format.")}${sec("Records perso",by("pr"))}${sec("Jalons",by("ms"),"Cumulés depuis le début de la prépa Ironman.")}`}
+  const n=k=>got.filter(o=>o.tier===k).length,nn=got.filter(o=>AWSEEN&&!AWSEEN[o.id]).length;
+  const cab=(t,arr,note)=>arr.length?`<div class="awcab"><div class="awhead"><span>${t}</span><small>${note||arr.length}</small></div><div class="awin">${awShelves(arr)}<i class="awglass"></i></div></div>`:"";
+  return `<section class="card awhero"><div class="awcount">${[["gold","or"],["silver","argent"],["bronze","bronze"]].map(([k,l])=>`<div><i class="awdot" style="background:radial-gradient(circle at 35% 30%,${AWTIER[k][2]},${AWTIER[k][0]} 50%,${AWTIER[k][1]})"></i><b>${n(k)}</b><small>${l}</small></div>`).join("")}<div><i class="awdot" style="background:radial-gradient(circle at 35% 30%,#FFF6D2,#FFD86B 50%,#8C5E0C);border-radius:4px"></i><b>${got.filter(o=>o.kind==="trophy").length}<span class="mut" style="font-size:13px">/${tr.length}</span></b><small>trophées</small></div></div>${nn?`<div class="muted" style="font-size:12px;text-align:center;margin-top:8px">${nn} nouvelle${nn>1?"s":""} · touche pour découvrir</div>`:""}</section>
+   ${cab("Trophées Ironman",tr,got.filter(o=>o.kind==="trophy").length+" / "+tr.length)}${cab("Progrès",by("pg"))}${cab("Records perso",by("pr"))}${cab("Jalons",by("ms"))}`}
 // animation de révélation
 function awShow(id){const o=AWARDS[id];if(!o)return;if(!o.locked){AWSEEN=AWSEEN||{};AWSEEN[id]=1;lsSet("ironmax.awseen",AWSEEN)}
   const c=AWTIER[o.tier]||AWTIER.bronze,el=document.createElement("div");el.className="awov"+(o.locked?" lk":"")+(o.kind==="trophy"?" tr":"");
