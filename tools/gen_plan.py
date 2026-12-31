@@ -108,7 +108,7 @@ def ovr(n,ss):
     if n==14:  # vacances de Noël : semaine pleine (du temps libre), vélo sur le Look sans capteur → à la FC ; décharge la semaine suivante
         _set(ss,"thr",min=75,l="Look : seuil 2×20' à la FC",z2=.64,look=1,txt=LOOK+"20' d'échauffement progressif, puis 2 × 20' à FC 158-163 bpm (récup 5' facile), puis Z2 jusqu'au bout. Sur route plate ou faux-plat montant pour tenir l'effort sans à-coups.")
         _set(ss,"tempo",min=75,l="Look : Z2 + 20' tempo à la FC",z2=.64,look=1,txt=LOOK+"Z2 FC ≤ 135 bpm, avec 20' à FC 145-150 bpm.")
-        _set(ss,"ef",min=90,l="Look : endurance de force à la FC",z2=.64,look=1,txt=LOOK+"Z2 FC ≤ 135, avec 2 × 25' en côte ou gros braquet à 65-70 rpm, FC 148-153 bpm (récup 5').")
+        _set(ss,"ef",min=90,l="Endurance de force (vélo Technogym)",sets="2×25'",w=.80,rec="5'",rpm="65–70",z2=.64)   # faite sur vélo de salle avec puissance
         _set(ss,"long",min=240,l="Look : sortie longue 4h à la FC",z2=.66,look=1,txt=LOOK+"4h en Z2, FC 125-138 bpm, avec 3 × 30' à FC 150-155 bpm (≈ 82 % FTP), récup 10'. Ravito : 60-80 g de glucides/h.")
         ss.append(S("frun",40,"Footing Z2 (vendredi)",v=.66))
     if n==33:  # sam. 15 mai : tour du Léman (180 km), la sortie clé, 6 semaines avant l'Ironman
