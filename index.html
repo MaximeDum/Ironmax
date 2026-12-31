@@ -65,9 +65,27 @@ h2{font-family:var(--disp);font-weight:800;font-size:22px;margin:22px 0 10px}
 /* tab bar */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(13,16,20,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:8px 10px calc(var(--sab) + 8px);display:flex;justify-content:center}
 nav.tabs .in{display:flex;max-width:560px;width:100%}
-nav.tabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--mut);padding:4px 0}
+nav.tabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;letter-spacing:-.01em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mut);padding:4px 0}
 nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs button.on{color:var(--acc)}
+/* médailles */
+.awg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.awt{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:10px 4px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.awt b{font-size:11.5px;line-height:1.2}.awt small{font-size:11px;color:var(--txt)}.awt small.mut{color:var(--mut);font-size:10px}.awn{position:absolute;top:6px;right:6px;font-style:normal;font-size:9px;font-weight:700;background:var(--acc);color:#fff;border-radius:8px;padding:1px 6px}
+.awbar{display:block;width:80%;height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:3px}.awbar span{display:block;height:100%;background:#C471F5;border-radius:3px}.awbar.big{width:70%;height:8px;margin:14px auto 6px}
+.awcount{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}.awcount b{font-family:var(--disp);font-size:26px;display:block}.awcount small{color:var(--mut);font-size:11px}
+.awdeb{display:flex;flex-direction:column;gap:6px;margin-top:12px}.awdeb button{display:flex;align-items:center;gap:10px;text-align:left;padding:6px 10px;border-radius:12px;background:rgba(255,216,107,.08);border:1px solid rgba(255,216,107,.25)}.awdeb b{display:block;font-size:13px}.awdeb small{color:var(--mut);font-size:12px}
+.awov{position:fixed;inset:0;z-index:100;background:rgba(6,8,11,.0);display:flex;align-items:center;justify-content:center;transition:background .3s}.awov.on{background:rgba(6,8,11,.94);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.awov canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.awglow{position:absolute;width:520px;height:520px;left:50%;top:38%;transform:translate(-50%,-50%) scale(.2);opacity:0;transition:all .9s cubic-bezier(.2,.8,.2,1);pointer-events:none}.awov.on .awglow{opacity:1;transform:translate(-50%,-50%) scale(1);animation:awpulse 2.4s ease-in-out .9s infinite}
+.awbox{position:relative;text-align:center;padding:20px;max-width:340px}.awlab{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut);opacity:0;transform:translateY(8px);transition:all .4s .5s}.awov.on .awlab{opacity:1;transform:none}
+.awmed{position:relative;display:inline-block;line-height:0;margin:10px 0;transform:perspective(700px) rotateY(540deg) scale(.2);opacity:0}.awov.on .awmed{animation:awflip 1.1s cubic-bezier(.17,.89,.32,1.2) forwards}.awov.lk.on .awmed{animation:awpop .5s ease forwards}
+.awshine{position:absolute;inset:0;overflow:hidden;pointer-events:none;clip-path:circle(36% at 50% 56%)}.awov.tr .awshine{clip-path:circle(44% at 50% 50%)}.awshine:after{content:"";position:absolute;top:-20%;left:-60%;width:40%;height:140%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:rotate(15deg);animation:awsh 2.8s ease-in-out 1.1s infinite}.awov.lk .awshine{display:none}
+.awbox h2{font-family:var(--disp);font-size:24px;margin:6px 0 2px;opacity:0;transform:translateY(10px);transition:all .45s .9s}.awval{font-family:var(--disp);font-size:30px;font-weight:800;opacity:0;transform:scale(.8);transition:all .45s 1.05s}.awbox p{margin:6px 0;opacity:0;transition:opacity .4s 1.2s}.awbox .btn,.awbox .awbar{opacity:0;transition:opacity .4s 1.3s}
+.awov.on h2,.awov.on .awbox p,.awov.on .btn,.awov.on .awbar{opacity:1;transform:none}.awov.on .awval{opacity:1;transform:none}
+@keyframes awflip{0%{transform:perspective(700px) rotateY(540deg) scale(.2);opacity:0}60%{opacity:1}100%{transform:perspective(700px) rotateY(0) scale(1);opacity:1}}
+@keyframes awpop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes awsh{0%{left:-60%}55%,100%{left:130%}}@keyframes awpulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.awov.on .awmed{animation:none;transform:none;opacity:1}.awshine:after,.awov.on .awglow{animation:none}}
+
 /* body map */
 .bodywrap{display:flex;gap:6px;justify-content:center}
 .body{width:46%;max-width:210px}
@@ -243,6 +261,7 @@ svg [data-tip].tipon{stroke:var(--txt);stroke-width:2}
   <button data-tab="seances"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 13h3M8 16h6"/></svg>Mobilité</button>
   <button data-tab="corps"><svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M5 9l7 1 7-1M12 10v5M12 15l-3 6M12 15l3 6"/></svg>Corps</button>
   <button data-tab="suivi"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Suivi</button>
+  <button data-tab="trophees"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6"/></svg>Trophées</button>
   <button data-tab="reglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Réglages</button>
 </div></nav>
 
@@ -675,6 +694,7 @@ function render(){
   else if(UI.tab==="seances")body=vSeances();
   else if(UI.tab==="corps")body=vCorps();
   else if(UI.tab==="suivi")body=vSuivi();
+  else if(UI.tab==="trophees")body=vTrophees();
   else body=vReglages();
   app.innerHTML=head+body;
   app.querySelectorAll(".fatsc").forEach(el=>{el.scrollLeft=el.scrollWidth});
@@ -925,6 +945,7 @@ document.addEventListener("click",ev=>{
     case"weighin":{const kg=parseFloat((($("#wIn")||{}).value||"").replace(",","."));if(!(kg>40&&kg<150)){toast("Poids invalide");break}const old=INP.weight;INP.weight=kg;lsSet(LSK.inp,INP);INH.unshift({d:today(),k:"weight",old,v:kg,why:"pesée"});lsSet(LSK.inp+".hist",INH);if(lsGet(LSK.raw,null))recompute();render();toast("Pesée ajoutée");break}
     case"feelpick":UI.feelSel=v;document.querySelectorAll(".fchip").forEach(x=>x.classList.toggle("sel",x.dataset.v===v));break;
     case"feelok":{const note=($("#feelNote")||{}).value||"";if((UI.feelSel||"ok")==="ok"&&!note)delete FEEL[v];else FEEL[v]={f:UI.feelSel||"ok",note:note.trim(),at:Date.now()};lsSet("ironmax.feel",FEEL);FEELQ=FEELQ.filter(x=>String(x)!==String(v));recompute();render();if(UI.feelFromQ)nextFeel();else closeSheet();break}
+    case"award":awShow(v);break;
     case"feeldet":FEELQ=FEELQ.filter(x=>String(x)!==String(v));closeSheet();setTimeout(()=>sessDetail(v),50);break;
     case"feelskip":FEELQ=FEELQ.filter(x=>String(x)!==String(v));if(UI.feelFromQ)nextFeel();else closeSheet();break;
     case"feeledit":feelPopup(v,false);break;
@@ -1342,7 +1363,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v2.96"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v2.97"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1497,7 +1518,8 @@ function fillPowerDropouts(st,date){
 async function apiGetAbs(url){const r=await fetch(url,{headers:{Authorization:"Basic "+btoa("API_KEY:"+CFG.key)}});if(!r.ok)throw new Error(r.status);return r.json()}
 /* ============ RESSENTI APRÈS SYNCHRO ============ */
 let SWIMFIX=lsGet("ironmax.swimfix",{});
-let SWLAPS=lsGet("ironmax.swlaps",{});   // tours de la montre (natation), récupérés automatiquement : la référence tant que tu n'as rien corrigé
+let SWLAPS=lsGet("ironmax.swlaps",{});
+let ALLACTS=[];   // toutes les séances (historique + Intervals), pour les médailles   // tours de la montre (natation), récupérés automatiquement : la référence tant que tu n'as rien corrigé
 /* titres de séance : ceux que tu choisis (ou récupérés de Strava) priment ; sinon le titre d'Intervals, sans le préfixe « Intervals icu: » ajouté par Zwift */
 let NAMES=lsGet("ironmax.names",{});
 const cleanName=n=>String(n||"").replace(/\bIntervals[ .]?icu\s*:\s*/i,"").replace(/\s{2,}/g," ").trim();
@@ -1734,6 +1756,7 @@ function feelPopup(id,fromQueue){
   $("#sheet").innerHTML=`<div class="grab"></div><div class="muted" style="font-size:12px">${fromQueue&&FEELQ.length>1?"Nouvelle séance · encore "+(FEELQ.length-1)+" ensuite":"Ta séance"}</div>
   <h3 style="font-family:var(--disp);font-weight:800;font-size:21px;margin:2px 0">${D_IC[a.sp]||"•"} ${esc(a.name||"Séance")}</h3><div class="muted" style="font-size:13px">${fdate(a.date)}${ps?" · prévu : "+esc(ps.title):" · hors programme"}</div>
   <div class="kv">${kv.map(x=>`<div><small>${x[0]}</small><b>${esc(x[1])}</b></div>`).join("")}</div>
+  ${(()=>{let L=[];try{L=awForAct(a.id)}catch(e){}return L.length?`<div class="awdeb">${L.map(o=>`<button data-act="award" data-v="${esc(o.id)}">${awMedal(o,34)}<span><b>${o.kind==="trophy"?"Trophée":"Médaille"} : ${esc(o.title)}</b><small>${esc(o.val||"")}</small></span></button>`).join("")}</div>`:""})()}
   ${(()=>{if(!an)return "";let g="";try{g=gradeOf(actX(a).x)}catch(e){}const gc={Incroyable:"#C471F5",Excellente:"#3DDC84",Bonne:"#4FACFE",Moyenne:"#FFB020","Justifiée":"#8A93A1"}[g];return g?`<div style="margin-top:10px;font-weight:700;color:${gc||"var(--mut)"}">● ${g}</div>`:""})()}
   ${an&&an.comment?fmtComment(an.comment,""):""}
   ${outdoorRide(a)?`<div class="dl" style="margin-top:14px">Quel vélo ?<small>${(()=>{const fw=a.average_watts||a.icu_average_watts||a.icu_weighted_avg_watts||a.file_average_watts||a.file_icu_average_watts||a.file_icu_weighted_avg_watts;return BIKE[a.id]==="look"?(fw?`Puissance du fichier (${Math.round(fw)} W) ignorée : ${a.estW?"estimée à ≈ "+a.estW+" W":"estimée"} à partir de la vitesse et du dénivelé.`:`Puissance estimée${a.estW?" à ≈ "+a.estW+" W":""} à partir de la vitesse et du dénivelé.`):BIKE[a.id]==="aeroad"?(fw?`Puissance mesurée gardée : ${Math.round(fw)} W.`:`Aucune puissance enregistrée : capteur non appairé ? Ironmax l'estime${a.estW?" à ≈ "+a.estW+" W":""}.`):(fw?`La montre a enregistré ${Math.round(fw)} W : confirme le vélo pour qu'Ironmax garde la valeur ou l'estime.`:"Pas de puissance dans le fichier : confirme le vélo.")})()}</small></div><div class="seg" style="margin-top:6px">${BIKES.map(b=>`<button class="${BIKE[a.id]===b[0]?"on acc":""}" data-act="bikeset" data-v="${a.id}|${b[0]}">${b[1]}<small style="display:block;font-size:10.5px;opacity:.8">${b[2]}</small></button>`).join("")}</div>`:""}
@@ -2228,6 +2251,7 @@ function recompute(){
   const raw=lsGet(LSK.raw,null)||(DATA&&DATA.extra&&DATA.extra.length?{acts:[],well:[]}:null);if(!raw)return;
   const B=(DATA&&DATA.base)||null;
   const acts=mergeSplit(dedupe(withExtra(raw.acts||[]).filter(a=>a&&a.start_date_local).map(a=>fixAct(Object.assign({},a,{date:a.start_date_local.slice(0,10),sp:sportOfA(a)}))))).map(a=>Object.assign(a,{load:actLoad(a),rawName:a.name,name:NAMES[a.id]||cleanName(a.name)}));
+  ALLACTS=withHist(acts);
   const well={};(raw.well||[]).forEach(w=>{if(w&&w.id)well[w.id]=w});
   const today=dkey(new Date());
   // CTL/ATL quotidiens
@@ -3284,6 +3308,107 @@ function debriefHtml(a,x,ps,an,sim){
   const pts=(good.length||bad.length)?`<div class="dl" style="margin-top:10px">Points clés</div><div style="font-size:13.5px;line-height:1.5;margin-top:4px">${good.map(t=>`<div>✅ ${esc(t)}</div>`).join("")}${bad.map(t=>`<div>⚠️ ${esc(t)}</div>`).join("")}</div>`:"";
   const zb=a.sp!=="nat"&&Array.isArray(a.icu_hr_zone_times)?`<div class="dl" style="margin-top:10px">Temps par zone de FC</div>${zonesBar(a)}`:"";
   return `<div class="dc"><div class="dl">Analyse</div>${pts}${blocksSvg(x,a,tgt&&tgt.target)}${ouHtml(a,an)}${z2DriftHtml(a,an)}${zb}${plan}</div>`}
+
+/* ================= Médailles & trophées =================
+   Médailles : records perso, progrès vs séance identique, jalons cumulés (depuis le début de la prépa Ironman).
+   Trophées : les vrais caps de l'Ironman, verrouillés avec une barre de progression.
+   Tout est recalculé depuis les séances ; une médaille gagnée est mémorisée (elle reste même quand la séance sort de la fenêtre). */
+const AW_PREP="2026-09-21";
+let AWARDS=lsGet("ironmax.awards",{}),AWSEEN=lsGet("ironmax.awseen",null),AWK="";
+const AWTIER={bronze:["#E0A36B","#8A5426","#FFD9B0"],silver:["#E6EBF2","#7D8796","#FFFFFF"],gold:["#FFD86B","#B07A12","#FFF4C7"],trophy:["#C471F5","#5B2C9C","#F3DBFF"]};
+const AWSP={velo:"🚴",course:"🏃",nat:"🏊",tri:"🔱",all:"⚡"};
+function awKm(m){return (m/1000).toLocaleString("fr-FR",{maximumFractionDigits:m>=100000?0:1})}
+function awPace(v,sw){return sw?toMMSS(100/v)+"/100 m":toMMSS(1000/v)+"/km"}
+// toutes les séances connues (historique Strava + Intervals), triées
+function awActs(){return (ALLACTS||[]).filter(a=>a&&a.date&&["velo","course","nat","muscu"].includes(a.sp)).slice().sort((p,q)=>(p.start_date_local||p.date)<(q.start_date_local||q.date)?-1:1)}
+function awAnas(){return Object.entries(ANA).filter(([k,v])=>v&&v.date&&v.reps).map(([k,v])=>Object.assign({id:k},v)).sort((p,q)=>p.date<q.date?-1:1)}
+const awWork=r=>!/z2|échauf|calme|récup|recup/i.test(String(r[4]||""));
+function awSwimMain(v){return (v.reps||[]).filter(r=>r[4]==="Bloc principal"||r[4]===SWLAB.main)}
+function awThr(v){if(v.sport!=="course"||!/seuil/i.test(v.title||"")||v.gap)return null;const R=(v.reps||[]).filter(r=>r[1]>0&&r[0]>=480&&awWork(r));if(R.length<2)return null;return R.reduce((t,r)=>t+r[1]*r[0],0)/R.reduce((t,r)=>t+r[0],0)}
+function awBikeBest(v){if(v.sport!=="velo"||v.est)return 0;return Math.max(0,...(v.reps||[]).filter(r=>r[0]>=600&&r[1]>0&&awWork(r)).map(r=>r[1]))}
+function awWeeks(acts){const W={};acts.forEach(a=>{if(a.sp==="muscu"&&!a.moving_time)return;const d=new Date(a.date+"T00:00:00"),k=new Date(d);k.setDate(d.getDate()-((d.getDay()+6)%7));const key=dkey(k);(W[key]=W[key]||{h:0,last:a}).h+=(a.moving_time||0)/3600;W[key].last=a});return W}
+function awardsCompute(){
+  const acts=awActs(),anas=awAnas(),key=acts.length+"|"+anas.length+"|"+INP.ftp+"|"+(acts.length?acts[acts.length-1].id:"");if(key===AWK)return;AWK=key;
+  const out={},add=(id,o)=>{out[id]=Object.assign({id},o)};
+  // --- records perso (rejoués dans l'ordre : chaque amélioration après le début de la prépa = une médaille)
+  const PR=[["longrun","course","Plus longue course",a=>a.sp==="course"?a.distance||0:0,v=>awKm(v)+" km"],
+    ["longride","velo","Plus longue sortie vélo",a=>a.sp==="velo"&&!a.trainer?a.distance||0:0,v=>awKm(v)+" km"],
+    ["rideh","velo","Plus longue séance de vélo",a=>a.sp==="velo"?a.moving_time||0:0,v=>hm(v/60)],
+    ["longswim","nat","Plus longue nage",a=>a.sp==="nat"?a.distance||0:0,v=>Math.round(v).toLocaleString("fr-FR")+" m"]];
+  PR.forEach(([k,sp,t,f,fmt])=>{let best=0;acts.forEach(a=>{const v=f(a);if(v>best*1.005){if(best>0&&a.date>=AW_PREP)add("pr:"+k+":"+a.id,{kind:"pr",tier:"bronze",sp,title:t,val:fmt(v),desc:"Ancien record : "+fmt(best),date:a.date,act:a.id});best=v}else if(v>best)best=v})});
+  {let best=0;anas.forEach(v=>{const x=awThr(v);if(x&&x>best*1.003){if(best&&v.date>=AW_PREP)add("pr:thr:"+v.id,{kind:"pr",tier:"silver",sp:"course",title:"Seuil course le plus rapide",val:awPace(x),desc:"Moyenne des blocs de seuil · avant : "+awPace(best),date:v.date,act:v.id});best=x}})}
+  {let best=0;anas.forEach(v=>{const x=awBikeBest(v);if(x>best+2){if(best&&v.date>=AW_PREP)add("pr:bike:"+v.id,{kind:"pr",tier:"silver",sp:"velo",title:"Meilleur bloc vélo ≥ 10'",val:Math.round(x)+" W",desc:"Avant : "+Math.round(best)+" W",date:v.date,act:v.id});best=x}})}
+  {let bd=0,bp=0;anas.filter(v=>v.sport==="nat").forEach(v=>{const M=awSwimMain(v);M.forEach(r=>{if(r[3]>bd){if(bd&&v.date>=AW_PREP)add("pr:swimc:"+v.id,{kind:"pr",tier:"silver",sp:"nat",title:"Plus long bloc nagé d'une traite",val:Math.round(r[3]).toLocaleString("fr-FR")+" m",desc:"À "+awPace(r[1],1)+" · avant : "+bd+" m",date:v.date,act:v.id});bd=r[3]}
+    if(r[3]>=1000&&r[1]>bp*1.005){if(bp&&v.date>=AW_PREP)add("pr:swimp:"+v.id,{kind:"pr",tier:"silver",sp:"nat",title:"Bloc ≥ 1 000 m le plus rapide",val:awPace(r[1],1),desc:"Sur "+r[3]+" m · avant : "+awPace(bp,1),date:v.date,act:v.id});bp=r[1]}})})}
+  {const W=awWeeks(acts.filter(a=>a.date>="2026-03-01"));let best=0;Object.keys(W).sort().forEach(k=>{const h=W[k].h;if(h>best+.25){if(best&&k>=AW_PREP)add("pr:week:"+k,{kind:"pr",tier:"bronze",sp:"all",title:"Plus grosse semaine",val:h.toFixed(1).replace(".",",")+" h",desc:"Semaine du "+fdate(k)+" · avant : "+best.toFixed(1).replace(".",",")+" h",date:W[k].last.date,act:W[k].last.id});best=h}})}
+  // --- progrès vs séance identique
+  anas.filter(v=>v.date>=AW_PREP&&!dlOn(v.date)).forEach(v=>{let tier=null,why="";
+    if(v.sport==="course"){const F=typeof sameFmtGain==="function"?sameFmtGain(v):null;if(F){if(F.g.every(x=>x>=2.5)){tier="gold";why="Tous les blocs ≥ +2,5 % vs le "+fdate(F.ref)}else if(F.m>=1.5){tier="silver";why="+"+F.m.toFixed(1).replace(".",",")+" % vs le "+fdate(F.ref)}}
+      const L=!F&&typeof longRunGain==="function"?longRunGain(v):null;if(L){const both=L.t!=null?L.z>=2.5&&L.t>=2.5:L.z>=2.5;if(both){tier="gold";why="Z2 et tempo nettement plus efficaces"}else if(L.z>=1.5||(L.t!=null&&L.t>=1.5)){tier="silver";why="Plus efficace que tes dernières sorties longues"}}}
+    if(v.sport==="nat"){if(swimIncredible(v)){tier="gold";const M=awSwimMain(v),css=mmss(INP.css||"1:55")||115;why=M.length===1&&M[0][3]>=1500&&100/M[0][1]<=css?Math.round(M[0][3]).toLocaleString("fr-FR")+" m d'une traite à "+awPace(M[0][1],1)+", plus vite que ton seuil":Math.round(-((v.sum||{}).dRef||0))+" s/100 m plus vite que tes 3 dernières séances"}else{const S=v.sum||{};if(S.dRef!=null&&S.dRef<=-2&&!/FC \+([4-9]|\d\d)/.test(v.comment||"")){tier="silver";why=Math.round(-S.dRef)+" s/100 m plus vite que tes 3 dernières"}}}
+    if(tier)add("pg:"+v.id,{kind:"pg",tier,sp:v.sport,title:"Progrès · "+(v.title||"séance"),val:tier==="gold"?"Incroyable":"En progrès",desc:why,date:v.date,act:v.id})});
+  // FTP relevée
+  INH.filter(h=>h.k==="ftp"&&+h.v>+h.old).forEach(h=>add("pg:ftp:"+h.d+":"+h.v,{kind:"pg",tier:"gold",sp:"velo",title:"FTP relevée",val:h.v+" W",desc:"Avant : "+h.old+" W",date:h.d}));
+  // --- jalons cumulés depuis le début de la prépa
+  const J=[["velo","Kilomètres à vélo",a=>a.sp==="velo"?(a.distance||0)/1000:0,[500,1000,2000,3000,5000,7500,10000],"km"],["course","Kilomètres en course",a=>a.sp==="course"?(a.distance||0)/1000:0,[100,250,500,750,1000,1500],"km"],
+    ["nat","Kilomètres nagés",a=>a.sp==="nat"?(a.distance||0)/1000:0,[10,25,50,75,100,150],"km"],["all","Heures d'entraînement",a=>(a.moving_time||0)/3600,[50,100,200,300,400,500],"h"],["all","Séances",a=>1,[25,50,100,150,200,300],""]];
+  const tiers=["bronze","bronze","silver","silver","gold","gold","gold"];
+  J.forEach(([sp,t,f,L,u],ji)=>{let s=0,li=0;acts.filter(a=>a.date>=AW_PREP).forEach(a=>{s+=f(a);while(li<L.length&&s>=L[li]){add("ms:"+ji+":"+L[li],{kind:"ms",tier:tiers[li],sp,title:t,val:L[li].toLocaleString("fr-FR")+(u?" "+u:""),desc:"Depuis le début de la prépa Ironman (21 sept.)",date:a.date,act:a.id});li++}})});
+  // --- trophées Ironman
+  const mx=(arr,f)=>{let b=null;arr.forEach(x=>{const v=f(x);if(v&&(!b||v>b.v))b={v,x}});return b};
+  const long=mx(acts.filter(a=>a.sp==="velo"),a=>a.distance||0),lrun=mx(acts.filter(a=>a.sp==="course"),a=>a.distance||0),lswim=mx(acts.filter(a=>a.sp==="nat"),a=>a.distance||0);
+  const sc=mx(anas.filter(v=>v.sport==="nat"),v=>Math.max(0,...awSwimMain(v).map(r=>r[3]||0))),thr=mx(anas,v=>awThr(v)||0);
+  const W=awWeeks(acts),wk=mx(Object.keys(W).map(k=>Object.assign({k},W[k])),w=>w.h);
+  const firstAt=(arr,f,th)=>{const x=arr.find(a=>f(a)>=th);return x?x.date:null};
+  const ftpD=th=>{const h=INH.slice().reverse().find(h=>h.k==="ftp"&&+h.v>=th);return h?h.d:(+INP.ftp>=th?today():null)};
+  const brick=acts.filter(a=>a.sp==="course"&&(a.moving_time||0)>=2400).find(r=>acts.some(b=>b.sp==="velo"&&b.date===r.date&&(b.moving_time||0)>=3*3600&&(b.start_date_local||"")<(r.start_date_local||"")));
+  const T=[["ftp280","velo","FTP 280 W","Le cap des 30 km/h sur l'Ironman",+INP.ftp/280,ftpD(280),INP.ftp+" W"],["ftp295","velo","FTP 295 W","L'objectif de fin de prépa",+INP.ftp/295,ftpD(295),INP.ftp+" W"],
+    ["bike150","velo","Sortie de 150 km","La longue sortie de construction",(long?long.v:0)/150000,firstAt(acts.filter(a=>a.sp==="velo"),a=>a.distance||0,150000),long?awKm(long.v)+" km":"—"],
+    ["bike180","velo","180 km à vélo","La distance de l'Ironman",(long?long.v:0)/180000,firstAt(acts.filter(a=>a.sp==="velo"),a=>a.distance||0,180000),long?awKm(long.v)+" km":"—"],
+    ["swim3000","nat","3 000 m d'une traite","Sans s'arrêter au mur",(sc?sc.v:0)/3000,firstAt(anas.filter(v=>v.sport==="nat"),v=>Math.max(0,...awSwimMain(v).map(r=>r[3]||0)),3000),sc?Math.round(sc.v)+" m":"—"],
+    ["swim3800","nat","3 800 m en une séance","La distance de l'Ironman",(lswim?lswim.v:0)/3800,firstAt(acts.filter(a=>a.sp==="nat"),a=>a.distance||0,3800),lswim?Math.round(lswim.v)+" m":"—"],
+    ["run25","course","Sortie longue de 25 km","Le socle du marathon",(lrun?lrun.v:0)/25000,firstAt(acts.filter(a=>a.sp==="course"),a=>a.distance||0,25000),lrun?awKm(lrun.v)+" km":"—"],
+    ["run30","course","30 km en course","La plus longue sortie de la prépa",(lrun?lrun.v:0)/30000,firstAt(acts.filter(a=>a.sp==="course"),a=>a.distance||0,30000),lrun?awKm(lrun.v)+" km":"—"],
+    ["thr420","course","Seuil à 4:20/km","Moyenne des blocs d'un seuil course",thr?(1000/260)/(thr.v)<=1?1:thr.v/(1000/260):0,firstAt(anas,v=>awThr(v)||0,1000/260),thr?awPace(thr.v):"—"],
+    ["week16","all","Semaine de 16 h","Le volume de pic de la prépa",(wk?wk.v:0)/16,wk&&wk.v>=16?wk.x.last.date:null,wk?wk.v.toFixed(1).replace(".",",")+" h":"—"],
+    ["brick","tri","Enchaînement long","3 h de vélo puis 40' de course le même jour",brick?1:0,brick?brick.date:null,brick?"fait":"pas encore"],
+    ["finisher","tri","Ironman Finisher","Les Sables-d'Olonne · 27 juin 2027",0,null,"J-"+daysTo("2027-06-27")]];
+  T.forEach(([k,sp,t,d,p,date,cur])=>{const o={kind:"trophy",tier:"trophy",sp,title:t,desc:d,val:cur,prog:Math.max(0,Math.min(1,p||0))};if(date)add("tr:"+k,Object.assign(o,{date}));else out["tr:"+k]=Object.assign({id:"tr:"+k,locked:1},o)});
+  // mémorisation : une médaille gagnée ne se perd plus
+  Object.values(out).forEach(o=>{if(o.locked){AWARDS[o.id]=AWARDS[o.id]&&!AWARDS[o.id].locked?AWARDS[o.id]:o;return}const old=AWARDS[o.id];AWARDS[o.id]=Object.assign({},o,old&&!old.locked&&old.date<o.date?{date:old.date}:{})});
+  lsSet("ironmax.awards",AWARDS);
+  if(!AWSEEN){AWSEEN={};const lim=new Date();lim.setDate(lim.getDate()-7);Object.values(AWARDS).forEach(o=>{if(!o.locked&&o.date<dkey(lim))AWSEEN[o.id]=1});lsSet("ironmax.awseen",AWSEEN)}}
+function awList(){awardsCompute();return Object.values(AWARDS)}
+function awForAct(id){return awList().filter(o=>!o.locked&&String(o.act)===String(id))}
+function awMedal(o,sz){const c=AWTIER[o.tier]||AWTIER.bronze,lk=o.locked,id="g"+Math.random().toString(36).slice(2,8);
+  const ic=o.kind==="trophy"?`<path d="M38 30h24v10c0 10-5 17-12 17s-12-7-12-17z" fill="${c[1]}" opacity=".9"/><path d="M38 33h-6c0 7 3 11 7 12M62 33h6c0 7-3 11-7 12" stroke="${c[1]}" stroke-width="3" fill="none"/><rect x="46" y="57" width="8" height="7" fill="${c[1]}"/><rect x="40" y="64" width="20" height="5" rx="2" fill="${c[1]}"/>`
+    :`<text x="50" y="${o.kind==="ms"?56:58}" text-anchor="middle" font-size="${o.kind==="ms"?20:26}" ${o.kind==="ms"?`font-weight="800" fill="${c[1]}" font-family="var(--disp)"`:""}>${o.kind==="ms"?esc(String(o.val).replace(/ (km|h)$/,"")).slice(0,6):AWSP[o.sp]||"⭐"}</text>`;
+  return `<svg viewBox="0 0 100 100" width="${sz}" height="${sz}" style="${lk?"filter:grayscale(1);opacity:.45":""}"><defs><radialGradient id="${id}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${c[2]}"/><stop offset=".45" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></radialGradient></defs>
+   ${o.kind==="trophy"?"":`<path d="M34 6l8 22h16l8-22" fill="${c[1]}" opacity=".7"/>`}<circle cx="50" cy="${o.kind==="trophy"?50:56}" r="${o.kind==="trophy"?44:36}" fill="url(#${id})"/><circle cx="50" cy="${o.kind==="trophy"?50:56}" r="${o.kind==="trophy"?38:30}" fill="none" stroke="${c[2]}" stroke-opacity=".7" stroke-width="2"/>
+   <g ${o.kind==="trophy"?"":'transform="translate(0,4)"'}>${ic}</g>${lk?`<g><circle cx="74" cy="78" r="11" fill="#20262E"/><path d="M70 78v-3a4 4 0 0 1 8 0v3M68 78h12v8H68z" fill="none" stroke="#9AA3AF" stroke-width="2"/></g>`:""}</svg>`}
+function awTile(o){const nw=!o.locked&&AWSEEN&&!AWSEEN[o.id];return `<button class="awt" data-act="award" data-v="${esc(o.id)}">${awMedal(o,62)}${nw?'<i class="awn">nouveau</i>':""}<b>${esc(o.title)}</b><small>${esc(o.val||"")}</small>${o.locked?`<span class="awbar"><span style="width:${Math.round((o.prog||0)*100)}%"></span></span>`:`<small class="mut">${fdate(o.date)}</small>`}</button>`}
+function vTrophees(){const L=awList(),got=L.filter(o=>!o.locked),rec=got.slice().sort((p,q)=>p.date<q.date?1:p.date>q.date?-1:(q.tier==="gold")-(p.tier==="gold")).slice(0,6);
+  const sec=(t,arr,note)=>arr.length?`<section class="card"><h3>${t}</h3>${note?`<p class="muted" style="font-size:12px;margin:-4px 0 10px">${note}</p>`:""}<div class="awg">${arr.map(awTile).join("")}</div></section>`:"";
+  const by=k=>got.filter(o=>o.kind===k).sort((p,q)=>p.date<q.date?1:-1),tr=L.filter(o=>o.kind==="trophy").sort((p,q)=>(!!p.locked-!!q.locked)||((q.prog||0)-(p.prog||0)));
+  const n=k=>got.filter(o=>o.tier===k).length;
+  return `<section class="card awhero"><div class="awcount"><div><b>${n("gold")}</b><small>or</small></div><div><b>${n("silver")}</b><small>argent</small></div><div><b>${n("bronze")}</b><small>bronze</small></div><div><b>${got.filter(o=>o.kind==="trophy").length}<span class="mut" style="font-size:14px">/${tr.length}</span></b><small>trophées</small></div></div></section>
+   ${sec("Récentes",rec)}${sec("Trophées Ironman",tr,"Les vrais caps de la prépa. Touche un trophée pour voir où tu en es.")}${sec("Progrès",by("pg"),"Chaque fois que tu bats ta référence au même format.")}${sec("Records perso",by("pr"))}${sec("Jalons",by("ms"),"Cumulés depuis le début de la prépa Ironman.")}`}
+// animation de révélation
+function awShow(id){const o=AWARDS[id];if(!o)return;if(!o.locked){AWSEEN=AWSEEN||{};AWSEEN[id]=1;lsSet("ironmax.awseen",AWSEEN)}
+  const c=AWTIER[o.tier]||AWTIER.bronze,el=document.createElement("div");el.className="awov"+(o.locked?" lk":"")+(o.kind==="trophy"?" tr":"");
+  const lab={pr:"Record perso",pg:"Progrès",ms:"Jalon",trophy:o.locked?"Trophée à débloquer":"Trophée"}[o.kind];
+  el.innerHTML=`<canvas></canvas><div class="awglow" style="background:radial-gradient(circle,${c[0]}55 0,transparent 60%)"></div><div class="awbox"><div class="awlab">${lab}</div><div class="awmed">${awMedal(o,190)}<i class="awshine"></i></div>
+   <h2>${esc(o.title)}</h2><div class="awval" style="color:${c[0]}">${esc(o.val||"")}</div><p>${esc(o.desc||"")}</p>
+   ${o.locked?`<div class="awbar big"><span style="width:${Math.round((o.prog||0)*100)}%;background:${c[0]}"></span></div><p class="muted">${Math.round((o.prog||0)*100)} % du chemin</p>`:`<p class="muted">${fdate(o.date)}</p>`}
+   ${o.act&&!o.locked?`<button class="btn" data-awdet="${esc(String(o.act))}">Voir la séance</button>`:""}<div class="muted" style="font-size:12px;margin-top:14px">Touche pour fermer</div></div>`;
+  document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add("on"));
+  const close=()=>{el.classList.remove("on");setTimeout(()=>el.remove(),300);if(UI.tab==="trophees")render()};
+  el.addEventListener("click",e=>{const d=e.target.closest("[data-awdet]");close();if(d)setTimeout(()=>sessDetail(d.dataset.awdet),320)});
+  if(o.locked||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  // confettis
+  const cv=el.querySelector("canvas"),dpr=Math.min(2,devicePixelRatio||1),w=innerWidth,h=innerHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext("2d");g.scale(dpr,dpr);
+  const cols=[c[0],c[2],c[1],"#4FACFE","#3DDC84"],P=Array.from({length:o.tier==="gold"||o.kind==="trophy"?140:80},()=>({x:w/2,y:h*.38,vx:(Math.random()-.5)*12,vy:-Math.random()*13-3,r:Math.random()*6+3,a:Math.random()*6,va:(Math.random()-.5)*.3,c:cols[Math.random()*cols.length|0]}));
+  let t0=performance.now();(function f(t){const dt=Math.min(32,t-t0)/16;t0=t;g.clearRect(0,0,w,h);let alive=0;P.forEach(p=>{p.vy+=.32*dt;p.vx*=.99;p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=p.va*dt;if(p.y<h+20){alive++;g.save();g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle=p.c;g.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);g.restore()}});if(alive&&el.isConnected)requestAnimationFrame(f)})(t0)}
 
 async function sessDetail(id){
   const a=(LIVE&&LIVE.acts||[]).find(x=>x.id===id);if(!a)return;
