@@ -1386,7 +1386,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v3.04"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v3.05"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -1502,6 +1502,7 @@ async function analyzeRecent(acts){
 }
 // flux d'une séance, y compris fusionnée : parties mises bout à bout, pause entre elles ramenée à 30 s
 async function actStreams(a,types){
+  if(EXTA[a.id]&&EXTA[a.id].st){const st=JSON.parse(JSON.stringify(EXTA[a.id].st));st.__parts=[{id:a.id,off:0,time:st.time||[]}];return st}
   const one=async id=>{const raw=await apiGetAbs("https://intervals.icu/api/v1/activity/"+encodeURIComponent(id)+"/streams.json?types="+types);const st={};(Array.isArray(raw)?raw:Object.keys(raw).map(k=>({type:k,data:raw[k]}))).forEach(x=>st[x.type]=x.data2?x.data.map((v,i)=>[v,x.data2[i]]):x.data);return st};
   if(!a.parts){const st=await one(a.id);st.__parts=[{id:a.id,off:0,time:st.time||[]}];return st}
   const out={},t0=new Date(a.parts[0].start).getTime()/1000;let prevEnd=null;
@@ -1516,6 +1517,7 @@ async function actStreams(a,types){
     prevEnd=tt[n-1]+off}
   return out}
 async function actLaps(a,st){
+  if(EXTA[a.id])return (EXTA[a.id].laps||[]).slice();
   const P=st.__parts||[{id:a.id,off:0,time:st.time||[]}],all=[];
   for(const p of P){const d=await apiGetAbs("https://intervals.icu/api/v1/activity/"+encodeURIComponent(p.id)+"?intervals=true");const arr=(d&&(d.icu_intervals||d.laps))||[],tt=p.time||[];
     arr.forEach(x=>{const s0=x.start_time!=null?x.start_time:(x.start_index!=null?tt[x.start_index]:null),s1=x.end_time!=null?x.end_time:(x.end_index!=null?tt[x.end_index]:null);if(s0!=null&&s1!=null)all.push([Math.round(s0+p.off),Math.round(s1+p.off),P.indexOf(p)])})}
@@ -2058,9 +2060,14 @@ async function ghInbox(h){
     if(it.type==="swimfix"&&it.id&&Array.isArray(it.laps)){
       const laps=it.laps.map(l=>({d:Math.max(0,+l.d||0),t:Math.max(0,+l.t||0),hr:Math.max(0,+l.hr||0),w:l.role==="main",role:SWLAB[l.role]?l.role:"autre"})).filter(l=>l.d>0&&l.t>0);
       if(laps.length){SWIMFIX[String(it.id)]={laps,watch:+it.watch||null,at:Date.now(),src:"claude"};ids.push(String(it.id))}}
+    if(it.type==="extact"&&it.act&&it.act.id&&it.act.start_date_local){const A=it.act,id=String(A.id);EXTA[id]={act:A,st:it.streams||null,laps:it.laps||[],replaces:(it.replaces||[]).map(String),at:Date.now()};
+      lsSet("ironmax.ext",EXTA);delete ANA[id];(it.replaces||[]).forEach(r=>delete ANA[String(r)]);ids.ext=(ids.ext||[]).concat(id)}
     if(it.type==="rename"&&it.id&&typeof it.name==="string"&&it.name.trim()){NAMES[String(it.id)]=it.name.trim().slice(0,120);lsSet("ironmax.names",NAMES);ids.ren=(ids.ren||0)+1}
     done[it.key]=Date.now()});
-  lsSet("ironmax.inbox",done);if(ids.ren&&!ids.length){recompute();toast(ids.ren+" titre(s) de séance mis à jour ✓");render()}
+  lsSet("ironmax.inbox",done);
+  if(ids.ext){recompute();const L=(LIVE&&LIVE.acts||[]).filter(a=>ids.ext.includes(String(a.id)));try{await analyzeRecent(L)}catch(e){}lsSet("ironmax.ana",ANA);recompute();
+    toast(ids.ext.length>1?ids.ext.length+" séances importées ✓":"Séance importée depuis Strava ✓");render()}
+  if(ids.ren&&!ids.length){recompute();toast(ids.ren+" titre(s) de séance mis à jour ✓");render()}
   if(ids.length){lsSet("ironmax.swimfix",SWIMFIX);ids.forEach(id=>delete ANA[id]);recompute();
     ids.forEach(id=>{const a=(LIVE&&LIVE.acts||[]).find(x=>String(x.id)===id);if(a){const r2=swimAna(a);if(r2)ANA[a.id]=r2}});lsSet("ironmax.ana",ANA);
     toast(ids.length>1?ids.length+" séances de natation corrigées par Claude ✓":"Natation corrigée par Claude ✓");render()}
@@ -2209,7 +2216,13 @@ function fixAct(a){withEstPower(a);
   {const g=typeof ANA!=="undefined"&&ANA&&ANA[a.id]&&ANA[a.id].gps;if(g&&a.sp==="course"&&g[2]>0&&g[2]<(a.distance||0)){a.watchDist=a.distance;a.distance=g[2];a.gpsFix=g[0];if(a.average_speed&&a.moving_time)a.average_speed=a.distance/a.moving_time}}const sf=typeof SWIMFIX!=="undefined"&&SWIMFIX[a.id];
   if(sf&&sf.laps&&sf.laps.length){a.watchDist=a.distance;a.distance=sf.laps.reduce((t,l)=>t+(+l.d||0),0);a.fixed=1;return a}
   const f=DATA&&DATA.fix&&DATA.fix[a.date+"|"+a.sp];return f?Object.assign(a,{watchDist:a.distance},f,{fixed:1}):a}
+/* Séances importées hors Intervals (ex. vélo Technogym → Strava) : déposées par Claude dans inbox.json (dépôt privé),
+   gardées sur le téléphone avec leurs courbes. Elles remplacent la copie Intervals de la même séance (même sport, départ à ±20 min),
+   typiquement l'enregistrement Polar qui n'a que la FC. */
+let EXTA=lsGet("ironmax.ext",{});
 function withExtra(list){
+  const X=Object.values(EXTA).map(x=>x.act).filter(a=>a&&a.start_date_local),tt=a=>new Date(a.start_date_local).getTime(),rep=new Set(Object.values(EXTA).flatMap(x=>x.replaces||[]).map(String));
+  list=list.filter(a=>!rep.has(String(a.id))&&!X.some(e=>String(e.id)!==String(a.id)&&sportOfA(e)===sportOfA(a)&&Math.abs(tt(e)-tt(a))<20*60e3)).concat(X.map(e=>Object.assign({},e)));
   const ex=((DATA&&DATA.extra)||[]).filter(e=>e&&e.start_date_local);
   const t=a=>new Date(a.start_date_local).getTime();
   return list.concat(ex.filter(e=>!list.some(a=>sportOfA(a)===sportOfA(e)&&Math.abs(t(a)-t(e))<20*60e3)).map(e=>Object.assign({extra:true},e)));
