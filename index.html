@@ -1381,7 +1381,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v3.00"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v3.01"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -3406,6 +3406,21 @@ const AWGLY={velo:'<circle cx="5.5" cy="16" r="3.6"/><circle cx="18.5" cy="16" r
   nat:'<circle cx="17.5" cy="7.5" r="1.7"/><path d="M5 13.5l4.5-4.5 3.5 2.5 3-2M2.5 17.5c1.6 0 1.6-1.3 3.2-1.3s1.6 1.3 3.2 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.2 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.2 1.3M2.5 21c1.6 0 1.6-1.3 3.2-1.3s1.6 1.3 3.2 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.2 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.2 1.3"/>',
   all:'<path d="M13.5 2.5L5.5 13.5h5.5l-1 8 8-11.5h-5.5z"/>',
   tri:'<circle cx="7" cy="9" r="3.6"/><circle cx="17" cy="9" r="3.6"/><circle cx="12" cy="16" r="3.6"/>'};
+/* records perso : gemme taillée (brillant) sertie sur un petit socle, couleur de la discipline, socle au métal du rang */
+function awGem(o,sz){const c=AWTIER[o.tier]||AWTIER.bronze,ol=AWOUT[o.tier]||AWOUT.bronze,g=AWGEM[{velo:0,course:1,nat:2}[o.sp]??4],u=Math.random().toString(36).slice(2,8);
+  const P=(pts,f,op)=>`<path d="M${pts.map(p=>p.join(" ")).join("L")}z" fill="${f}"${op?` opacity="${op}"`:""} stroke="${ol}" stroke-width="1.3" stroke-linejoin="round"/>`;
+  const T=[[37,30],[50,27],[63,30]],G=[[20,47],[35,49],[50,50],[65,49],[80,47]],C=[50,92];
+  const crown=[[G[0],T[0],G[1],g[0]],[T[0],G[2],G[1],g[2]],[T[0],T[1],G[2],"#fff"],[T[1],T[2],G[2],g[2]],[T[2],G[3],G[2],g[0]],[T[2],G[4],G[3],g[1]]];
+  const pav=[[G[0],G[1],C,g[1]],[G[1],G[2],C,g[0]],[G[2],G[3],C,g[2]],[G[3],G[4],C,g[1]]];
+  return `<svg viewBox="0 0 100 120" width="${sz}" height="${sz*1.2}"><defs><linearGradient id="m${u}" x1="0" x2="1"><stop offset="0" stop-color="${c[1]}"/><stop offset=".35" stop-color="${c[2]}"/><stop offset=".6" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>
+     <radialGradient id="h${u}"><stop offset="0" stop-color="${g[0]}" stop-opacity=".55"/><stop offset="1" stop-color="${g[0]}" stop-opacity="0"/></radialGradient></defs>
+   <ellipse cx="50" cy="113" rx="28" ry="4" fill="#000" opacity=".45"/><circle cx="50" cy="56" r="40" fill="url(#h${u})"/>
+   <path d="M30 104h40l3 9H27z" fill="url(#m${u})" stroke="${ol}" stroke-width="1.3" stroke-linejoin="round"/><path d="M38 92h24l-3 12H41z" fill="url(#m${u})" stroke="${ol}" stroke-width="1.3" stroke-linejoin="round"/><path d="M43 86h14l-1 6H44z" fill="url(#m${u})" stroke="${ol}" stroke-width="1.2"/>
+   ${pav.map(f=>P(f.slice(0,3),f[3])).join("")}${crown.map((f,i)=>P(f.slice(0,3),f[3],i===2?.75:0)).join("")}
+   <path d="M20 47L35 49L50 50L65 49L80 47" fill="none" stroke="${g[2]}" stroke-opacity=".7" stroke-width="1"/>
+   ${[G[0],G[2],G[4]].map(p=>`<path d="M${p[0]-3} ${p[1]+4}l3-9 3 9z" fill="url(#m${u})" stroke="${ol}" stroke-width="1"/>`).join("")}
+   <path d="M41 33l-11 14" stroke="#fff" stroke-opacity=".8" stroke-width="2" stroke-linecap="round"/>
+   <path d="M71 22q1.2 5 6 6q-4.8 1-6 6q-1.2-5-6-6q4.8-1 6-6z" fill="#fff"/><path d="M28 66q.8 3.2 4 4q-3.2.8-4 4q-.8-3.2-4-4q3.2-.8 4-4z" fill="#fff" opacity=".9"/></svg>`}
 /* jalons : statuettes facettées (style « trophée de jeu » : métal taillé, contour sombre, gemme, éclats), une par discipline */
 const AWGEM={0:["#FF5A6E","#B3122B","#FFD0D6"],1:["#FFB347","#C25E00","#FFE6C2"],2:["#5FC8FF","#0F6DB3","#D8F2FF"],3:["#5BE39A","#138A4E","#D6FBE6"],4:["#C98BFF","#6B2BB3","#F1E2FF"]};
 const AWOUT={bronze:"#4A2810",silver:"#3E4650",gold:"#6A4605",lock:"#14171B"};
@@ -3442,7 +3457,7 @@ function awTotem(o,sz){
     const X=(x,w,h,t)=>{const y=100;return P([[x-w,y],[x-w,y-h],[x,y-h-t],[x,y]],c[2])+P([[x,y],[x,y-h-t],[x+w,y-h],[x+w,y]],c[1])+P([[x-w,y-h],[x,y-h-t-10],[x,y-h-t]],c[2])+P([[x,y-h-t-10],[x+w,y-h],[x,y-h-t]],c[0])};
     g+=X(31,9,38,4)+X(69,9,44,4)+X(50,12,62,6);g+=gem(50,78,9)+spark(28,40,6)+spark(76,46,4)}
   return `<svg viewBox="0 0 100 120" width="${sz}" height="${sz*1.2}"><ellipse cx="50" cy="113" rx="32" ry="4.5" fill="#000" opacity=".45"/><g transform="translate(-9,-7) scale(1.18)">${g}</g></svg>`}
-function awMedal(o,sz){if(o.kind==="ms")return awTotem(o,sz);const c=AWTIER[o.tier]||AWTIER.bronze,lk=o.locked,u=Math.random().toString(36).slice(2,8);
+function awMedal(o,sz){if(o.kind==="ms")return awTotem(o,sz);if(o.kind==="pr"&&!o.locked)return awGem(o,sz);const c=AWTIER[o.tier]||AWTIER.bronze,lk=o.locked,u=Math.random().toString(36).slice(2,8);
   const ink=lk?"#5B636E":c[1],hi=lk?"#2A3038":c[2];
   if(o.kind==="trophy"){   // coupe sur socle, plaque gravée
     const m=lk?["#3A414A","#1E2329","#59616B"]:["#FFD86B","#8C5E0C","#FFF6D2"];
@@ -3491,7 +3506,7 @@ function vTrophees(){const L=awList(),got=L.filter(o=>!o.locked);
 function awShow(id){const o=AWARDS[id];if(!o)return;if(!o.locked){AWSEEN=AWSEEN||{};AWSEEN[id]=1;lsSet("ironmax.awseen",AWSEEN)}
   const c=AWTIER[o.tier]||AWTIER.bronze,el=document.createElement("div");el.className="awov"+(o.locked?" lk":"")+(o.kind==="trophy"?" tr":"");
   const lab={pr:"Record perso",pg:"Progrès",ms:"Jalon",trophy:o.locked?"Trophée à débloquer":"Trophée"}[o.kind];
-  el.innerHTML=`<canvas></canvas><div class="awglow" style="background:radial-gradient(circle,${c[0]}55 0,transparent 60%)"></div><div class="awbox"><div class="awlab">${lab}</div><div class="awstage">${o.kind==="pr"||o.kind==="pg"?awCoin(o):`<div class="awmed">${awMedal(o,190)}<i class="awshine"></i></div>`}</div>
+  el.innerHTML=`<canvas></canvas><div class="awglow" style="background:radial-gradient(circle,${c[0]}55 0,transparent 60%)"></div><div class="awbox"><div class="awlab">${lab}</div><div class="awstage">${o.kind==="pg"?awCoin(o):`<div class="awmed">${awMedal(o,190)}<i class="awshine"></i></div>`}</div>
    <h2>${esc(o.title)}</h2><div class="awval" style="color:${c[0]}">${esc(o.val||"")}</div><p>${esc(o.desc||"")}</p>
    ${o.locked?`<div class="awbar big"><span style="width:${Math.round((o.prog||0)*100)}%;background:${c[0]}"></span></div><p class="muted">${Math.round((o.prog||0)*100)} % du chemin</p>`:`<p class="muted">${fdate(o.date)}</p>`}
    ${o.act&&!o.locked?`<button class="btn" data-awdet="${esc(String(o.act))}">Voir la séance</button>`:""}<div class="muted" style="font-size:12px;margin-top:14px">Touche pour fermer</div></div>`;
