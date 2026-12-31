@@ -67,7 +67,11 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(13,16
 nav.tabs .in{display:flex;max-width:560px;width:100%}
 nav.tabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;letter-spacing:-.01em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mut);padding:4px 0}
 nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-nav.tabs button.on{color:var(--acc)}
+nav.tabs button.on{color:var(--acc)}.mobsw{position:relative;display:flex;margin:4px 0 14px;padding:4px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line)}.mobsw button{flex:1;position:relative;z-index:1;padding:9px 0;font-weight:700;font-size:14px;color:var(--mut);transition:color .25s}.mobsw button.on{color:var(--txt)}
+.mobsw i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:rgba(255,255,255,.1);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.mobpg.fromR{animation:mobR .32s cubic-bezier(.2,.8,.2,1)}.mobpg.fromL{animation:mobL .32s cubic-bezier(.2,.8,.2,1)}@keyframes mobR{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}@keyframes mobL{from{transform:translateX(-40px);opacity:0}to{transform:none;opacity:1}}
+.mobdots{display:flex;justify-content:center;gap:6px;margin:10px 0 4px}.mobdots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.2);transition:all .25s}.mobdots i.on{width:18px;background:var(--acc)}
+
 /* médailles */
 .awcab{margin:14px 0 18px;border-radius:18px;padding:10px;background:linear-gradient(160deg,#3A2A1E,#21170F 55%,#2C1F15);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.45)}
 .awhead{display:flex;justify-content:space-between;align-items:baseline;padding:2px 6px 9px;color:#E9D9C4;font-family:var(--disp);font-weight:700;font-size:15px;letter-spacing:.02em}.awhead small{font-family:inherit;font-weight:500;font-size:12px;color:#B79F84}
@@ -277,7 +281,6 @@ svg [data-tip].tipon{stroke:var(--txt);stroke-width:2}
   <button data-tab="dash" class="on"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 18 0"/><path d="M12 12l4-4"/><path d="M3 16h18"/></svg>Dashboard</button>
   <button data-tab="programme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/></svg>Programme</button>
   <button data-tab="seances"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 13h3M8 16h6"/></svg>Mobilité</button>
-  <button data-tab="corps"><svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M5 9l7 1 7-1M12 10v5M12 15l-3 6M12 15l3 6"/></svg>Corps</button>
   <button data-tab="suivi"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Suivi</button>
   <button data-tab="trophees"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6"/></svg>Trophées</button>
   <button data-tab="reglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Réglages</button>
@@ -703,14 +706,15 @@ function genSession(){
 
 /* ============ RENDER ============ */
 function render(){
-  document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===UI.tab));
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===UI.tab||(b.dataset.tab==="seances"&&UI.tab==="corps")));
   const app=$("#app");
   const head=`<header class="top"><div><div class="brand">Ironmax<i>.</i></div><div class="sub">${UI.tab==="dash"||UI.tab==="programme"?"Cap sur l'Ironman · J-"+daysTo("2027-06-27"):"Mobilité pour triathlète"}</div></div>${CFG.key?`<button class="sync on" data-act="refresh" aria-label="Actualiser"><span style="font-size:14px;line-height:1${REFRESH.busy?";display:inline-block;animation:spin 1s linear infinite":""}">⟳</span>${REFRESH.busy?"Actualisation…":(()=>{const r=lsGet(LSK.raw,null);if(!r||!r.at)return "Actualiser";const d=new Date(r.at),td=dkey(d)===today();return (td?"":d.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})+" ")+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})})()}</button>`:`<div class="sync"><b></b>Local</div>`}${(()=>{const n=(LIVE&&LIVE.adjust||[]).length;return n?`<button class="sync" data-act="notif" aria-label="Propositions" style="margin-left:6px;position:relative;border-color:var(--acc)">🔔<b style="position:absolute;top:-5px;right:-5px;background:var(--acc);color:#fff;border-radius:9px;font-size:10px;min-width:16px;height:16px;line-height:16px;text-align:center;padding:0 3px">${n}</b></button>`:""})()}</header>${UI.notif&&(LIVE&&LIVE.adjust||[]).length?`<div style="padding:0 14px">${adjCards()}</div>`:""}`;
   let body="";
   if(UI.tab==="dash")body=vDash();
   else if(UI.tab==="programme")body=vProgramme();
-  else if(UI.tab==="seances")body=vSeances();
-  else if(UI.tab==="corps")body=vCorps();
+  else if(UI.tab==="seances"||UI.tab==="corps"){   // un seul onglet : Mobilité ⇄ Corps (glisser ou toucher)
+    const c=UI.tab==="corps",dir=UI.mobDir||"";UI.mobDir="";
+    body=`<div class="mobsw"><button data-act="mobpg" data-v="seances" class="${c?"":"on"}">Mobilité</button><button data-act="mobpg" data-v="corps" class="${c?"on":""}">Corps</button><i style="transform:translateX(${c?100:0}%)"></i></div><div class="mobpg ${dir}">${c?vCorps():vSeances()}</div><div class="mobdots"><i class="${c?"":"on"}"></i><i class="${c?"on":""}"></i></div>`}
   else if(UI.tab==="suivi")body=vSuivi();
   else if(UI.tab==="trophees")body=vTrophees();
   else body=vReglages();
@@ -1048,6 +1052,7 @@ document.addEventListener("click",ev=>{
     case"vary":UI.vr=(UI.vr||0)+1;render();break;
     case"scale":S.prefs.scale=v;pushSettings();render();break;
     case"ex":openEx(b.dataset.id);break;
+    case"mobpg":if(v!==UI.tab){UI.mobDir=v==="corps"?"fromR":"fromL";UI.tab=v;render();window.scrollTo(0,0)}break;
     case"start":startSession(UI.tab==="corps"?UI.gen:UI.cur);break;
     case"solo":{const e=EXM[b.dataset.id];startSession({key:"solo:"+e.id,title:e.n,desc:"",list:[e],removed:0,cat:"solo",mode:e.t==="d"?"pre":"post"});break}
     case"zone":{const z=b.dataset.z;
@@ -1381,7 +1386,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v3.03"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v3.04"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -3928,6 +3933,11 @@ function runIntro(){
 }
 /* ramp test 11/12/2026 : FTP 255 → 275 W (une seule fois, garde l'historique) */
 if(!lsGet("ironmax.mig.ftp275",0)){if(+INP.ftp<275){const o=INP.ftp;INP.ftp=275;lsSet(LSK.inp,INP);INH.unshift({d:"2026-12-11",k:"ftp",old:o,v:275,why:"Ramp test 11/12 : meilleure minute 386 W (Zwift : 289) → 275 W retenus (profil explosif, recoupé avec la FC)"});INH=INH.slice(0,40);lsSet(LSK.inp+".hist",INH)}lsSet("ironmax.mig.ftp275",1)}
+/* glisser horizontalement dans l'onglet Mobilité : bascule Mobilité ⇄ Corps */
+{let sx=0,sy=0,st=0,ok=false;const app=document.getElementById("app");
+ app.addEventListener("touchstart",e=>{const t=e.touches[0];ok=(UI.tab==="seances"||UI.tab==="corps")&&e.touches.length===1&&!e.target.closest("input,textarea,select,.fatsc,.subnav,[data-noswipe],svg[data-drag]");sx=t.clientX;sy=t.clientY;st=Date.now()},{passive:true});
+ app.addEventListener("touchend",e=>{if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.8||Date.now()-st>700)return;
+   const to=UI.tab==="seances"?"corps":"seances";UI.mobDir=to==="corps"?"fromR":"fromL";UI.tab=to;render();window.scrollTo(0,0)},{passive:true})}
 loadData();loadPlan();
 render();
 runIntro();
