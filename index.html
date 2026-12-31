@@ -1085,7 +1085,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 const DC={natation:"#4EA8FF",velo:"#F5A524",course:"#E4002B"};
 let DATA=null,DERR=false;
 function daysTo(d){return Math.max(0,Math.ceil((new Date(d+"T00:00:00")-new Date())/864e5))}
-function loadData(){fetch("data.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DATA=j;DERR=false;maybeRecompute();if(UI.tab==="dash")render()}).catch(()=>{DERR=true;if(UI.tab==="dash")render()})}
+function loadData(){fetch("data.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DATA=j;DERR=false;maybeRecompute();if(UI.tab==="dash"||UI.tab==="trophees")render()}).catch(()=>{DERR=true;if(UI.tab==="dash")render()})}
 const frn=v=>String(v).replace(".",",");
 const fdate=d=>new Date(d+"T00:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
 function rules(D){
@@ -1381,7 +1381,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v3.01"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v3.02"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -3338,7 +3338,8 @@ const AWSP={velo:"🚴",course:"🏃",nat:"🏊",tri:"🔱",all:"⚡"};
 function awKm(m){return (m/1000).toLocaleString("fr-FR",{maximumFractionDigits:m>=100000?0:1})}
 function awPace(v,sw){return sw?toMMSS(100/v)+"/100 m":toMMSS(1000/v)+"/km"}
 // toutes les séances connues (historique Strava + Intervals), triées
-function awActs(){return (ALLACTS||[]).filter(a=>a&&a.date&&["velo","course","nat","muscu"].includes(a.sp)).slice().sort((p,q)=>(p.start_date_local||p.date)<(q.start_date_local||q.date)?-1:1)}
+function awActs(){if(!(ALLACTS&&ALLACTS.length)){const r0=lsGet(LSK.raw,null);if(r0&&r0.acts)ALLACTS=withHist(r0.acts.filter(a=>a&&a.start_date_local).map(a=>fixAct(Object.assign({},a,{date:a.start_date_local.slice(0,10),sp:sportOfA(a)}))))}
+  return (ALLACTS||[]).filter(a=>a&&a.date&&["velo","course","nat","muscu"].includes(a.sp)).slice().sort((p,q)=>(p.start_date_local||p.date)<(q.start_date_local||q.date)?-1:1)}
 function awAnas(){return Object.entries(ANA).filter(([k,v])=>v&&v.date&&v.reps).map(([k,v])=>Object.assign({id:k},v)).sort((p,q)=>p.date<q.date?-1:1)}
 const awWork=r=>!/z2|échauf|calme|récup|recup/i.test(String(r[4]||""));
 function awSwimMain(v){return (v.reps||[]).filter(r=>r[4]==="Bloc principal"||r[4]===SWLAB.main)}
@@ -3346,6 +3347,7 @@ function awThr(v){if(v.sport!=="course"||!/seuil/i.test(v.title||"")||v.gap)retu
 function awBikeBest(v){if(v.sport!=="velo"||v.est)return 0;return Math.max(0,...(v.reps||[]).filter(r=>r[0]>=600&&r[1]>0&&awWork(r)).map(r=>r[1]))}
 function awWeeks(acts){const W={};acts.forEach(a=>{if(a.sp==="muscu"&&!a.moving_time)return;const d=new Date(a.date+"T00:00:00"),k=new Date(d);k.setDate(d.getDate()-((d.getDay()+6)%7));const key=dkey(k);(W[key]=W[key]||{h:0,last:a}).h+=(a.moving_time||0)/3600;W[key].last=a});return W}
 function awardsCompute(){
+  if(!DATA||!DATA.hist)return;   // historique pas encore chargé : on garde ce qui est mémorisé
   const acts=awActs(),anas=awAnas(),key=acts.length+"|"+anas.length+"|"+INP.ftp+"|"+(acts.length?acts[acts.length-1].id:"");if(key===AWK)return;AWK=key;
   const out={},add=(id,o)=>{out[id]=Object.assign({id},o)};
   // --- records perso (rejoués dans l'ordre : chaque amélioration après le début de la prépa = une médaille)
@@ -3501,7 +3503,7 @@ function vTrophees(){const L=awList(),got=L.filter(o=>!o.locked);
   const cab=(t,arr,note)=>arr.length?`<div class="awcab"><div class="awhead"><span>${t}</span><small>${note||arr.length}</small></div><div class="awin">${awShelves(arr)}<i class="awglass"></i></div></div>`:"";
   return `<section class="card awhero"><div class="awcount">${[["gold","or"],["silver","argent"],["bronze","bronze"]].map(([k,l])=>`<div><i class="awdot" style="background:radial-gradient(circle at 35% 30%,${AWTIER[k][2]},${AWTIER[k][0]} 50%,${AWTIER[k][1]})"></i><b>${n(k)}</b><small>${l}</small></div>`).join("")}<div><i class="awdot" style="background:radial-gradient(circle at 35% 30%,#FFF6D2,#FFD86B 50%,#8C5E0C);border-radius:4px"></i><b>${got.filter(o=>o.kind==="trophy").length}<span class="mut" style="font-size:13px">/${tr.length}</span></b><small>trophées</small></div></div>${nn?`<div class="muted" style="font-size:12px;text-align:center;margin-top:8px">${nn} nouvelle${nn>1?"s":""} · touche pour découvrir</div>`:""}</section>
    ${cab("Trophées Ironman",tr,got.filter(o=>o.kind==="trophy").length+" / "+tr.length)}${cab("Progrès",by("pg"))}${cab("Records perso",by("pr"))}${(()=>{const ms=L.filter(o=>o.kind==="ms");if(!ms.length)return "";const C=["Vélo","Course","Natation","Heures d'entraînement","Séances"];
-    return `<div class="awcab"><div class="awhead"><span>Jalons</span><small>${ms.filter(o=>!o.locked).length}</small></div><div class="awin">${C.map((t,ji)=>{const r=ms.filter(o=>o.cat===ji).sort((p,q)=>(p.th||0)-(q.th||0));return r.length?`<div class="awrl">${t}</div>`+awShelves(r):""}).join("")}<i class="awglass"></i></div></div>`})()}`}
+    return `<div class="awcab"><div class="awhead"><span>Jalons</span><small>${ms.filter(o=>!o.locked).length}</small></div><div class="awin">${C.map((t,ji)=>{let r=ms.filter(o=>o.cat===ji).sort((p,q)=>(p.th||0)-(q.th||0));const top=Math.max(0,...r.filter(o=>!o.locked).map(o=>o.th||0));r=r.filter(o=>!o.locked||(o.th||0)>top);return r.length?`<div class="awrl">${t}</div>`+awShelves(r):""}).join("")}<i class="awglass"></i></div></div>`})()}`}
 // animation de révélation
 function awShow(id){const o=AWARDS[id];if(!o)return;if(!o.locked){AWSEEN=AWSEEN||{};AWSEEN[id]=1;lsSet("ironmax.awseen",AWSEEN)}
   const c=AWTIER[o.tier]||AWTIER.bronze,el=document.createElement("div");el.className="awov"+(o.locked?" lk":"")+(o.kind==="trophy"?" tr":"");
