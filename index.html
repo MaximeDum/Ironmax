@@ -1388,7 +1388,7 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");retu
 // toute modification (séance déplacée, ressenti, réglage…) part sur GitHub 20 s plus tard, pour que Claude voie la même chose
 var GHT=null;function schedGh(){clearTimeout(GHT);GHT=setTimeout(()=>{try{ghPush(false)}catch(e){}},20000)}
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(!/^ironmax\.(gh|raw|live|seen)$/.test(k))schedGh()};
-const APPV="v3.06"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
+const APPV="v3.08"; // une nouvelle version recalcule tout au démarrage (les écrans détail ne lisent jamais un ancien calcul)
 const DEF_INP={ftp:255,vma:16.4,fcmax:198,fcrest:45,fcnight:45,css:"1:55",weight:84,best5k:"23:21",ctlTarget:90};
 let CFG=lsGet(LSK.cfg,{athlete:"",key:""});
 let INP=Object.assign({},DEF_INP,lsGet(LSK.inp,{}));
@@ -3365,7 +3365,8 @@ function awKm(m){return (m/1000).toLocaleString("fr-FR",{maximumFractionDigits:m
 function awPace(v,sw){return sw?toMMSS(100/v)+"/100 m":toMMSS(1000/v)+"/km"}
 // toutes les séances connues (historique Strava + Intervals), triées
 function awActs(){return awActs0().filter(a=>!ncd(a.id))}
-function awActs0(){if(!(ALLACTS&&ALLACTS.length)){const r0=lsGet(LSK.raw,null);if(r0&&r0.acts)ALLACTS=withHist(r0.acts.filter(a=>a&&a.start_date_local).map(a=>fixAct(Object.assign({},a,{date:a.start_date_local.slice(0,10),sp:sportOfA(a)}))))}
+function awActs0(){if(!(ALLACTS&&ALLACTS.length)){const r0=lsGet(LSK.raw,null);   // même chaîne que recompute : doublons Zwift/Polar fusionnés, imports externes appliqués
+    if(r0&&r0.acts)ALLACTS=withHist(mergeSplit(dedupe(withExtra(r0.acts).filter(a=>a&&a.start_date_local).map(a=>fixAct(Object.assign({},a,{date:a.start_date_local.slice(0,10),sp:sportOfA(a)}))))))}
   return (ALLACTS||[]).filter(a=>a&&a.date&&["velo","course","nat","muscu"].includes(a.sp)).slice().sort((p,q)=>(p.start_date_local||p.date)<(q.start_date_local||q.date)?-1:1)}
 function awAnas(){return Object.entries(ANA).filter(([k,v])=>v&&v.date&&v.reps&&!NOC[k]).map(([k,v])=>Object.assign({id:k},v)).sort((p,q)=>p.date<q.date?-1:1)}
 const awWork=r=>!/z2|échauf|calme|récup|recup/i.test(String(r[4]||""));
@@ -3422,9 +3423,10 @@ function awardsCompute(){
     ["brick","tri","Enchaînement long","3 h de vélo puis 40' de course le même jour",brick?1:0,brick?brick.date:null,brick?"fait":"pas encore"],
     ["finisher","tri","Ironman Finisher","Les Sables-d'Olonne · 27 juin 2027",0,null,"J-"+daysTo("2027-06-27")]];
   T.forEach(([k,sp,t,d,p,date,cur])=>{const o={kind:"trophy",tier:"trophy",sp,title:t,desc:d,val:cur,prog:Math.max(0,Math.min(1,p||0))};if(date)add("tr:"+k,Object.assign(o,{date}));else out["tr:"+k]=Object.assign({id:"tr:"+k,locked:1},o)});
-  Object.keys(AWARDS).forEach(k=>{if(AWARDS[k].locked&&!out[k])delete AWARDS[k]});
+  // la vérité, c'est le recalcul (historique + 400 jours d'Intervals suffisent) : une récompense qui n'est plus méritée disparaît (ex. doublons Zwift/Polar comptés deux fois)
+  if(acts.length>50)Object.keys(AWARDS).forEach(k=>{if(!out[k])delete AWARDS[k]});
   // mémorisation : une médaille gagnée ne se perd plus
-  Object.values(out).forEach(o=>{if(o.locked){AWARDS[o.id]=AWARDS[o.id]&&!AWARDS[o.id].locked?AWARDS[o.id]:o;return}const old=AWARDS[o.id];AWARDS[o.id]=Object.assign({},o,old&&!old.locked&&old.date<o.date?{date:old.date}:{})});
+  Object.values(out).forEach(o=>{if(o.locked){AWARDS[o.id]=acts.length>50||!(AWARDS[o.id]&&!AWARDS[o.id].locked)?o:AWARDS[o.id];return}const old=AWARDS[o.id];AWARDS[o.id]=Object.assign({},o,old&&!old.locked&&old.date<o.date?{date:old.date}:{})});
   lsSet("ironmax.awards",AWARDS);
   if(!AWSEEN){AWSEEN={};const lim=new Date();lim.setDate(lim.getDate()-7);Object.values(AWARDS).forEach(o=>{if(!o.locked&&o.date<dkey(lim))AWSEEN[o.id]=1});lsSet("ironmax.awseen",AWSEEN)}}
 function awList(){awardsCompute();return Object.values(AWARDS)}
